@@ -3311,7 +3311,7 @@ function auditaVec(vec){const G=5;const H=new Map();const segs=[];let cid=0;
     if(!cr(s1.a,s1.b,s2.a,s2.b))continue;if(s1.id===s2.id)proprio++;else{const pk=Math.min(s1.id,s2.id)+'_'+Math.max(s1.id,s2.id);if(!pares.has(pk)){pares.add(pk);entre++}}}
   const out=[];if(entre)out.push(`${entre} par(es) de linhas se cruzando (peças por cima uma da outra)`);if(proprio)out.push(`${proprio} ponto(s) onde um contorno corta ele mesmo`);return out}
 
-let tEdFace=0;
+let tEdFace=0,tEdTras=false;
 /* ================= TESTEIRAS (estrutura em metalon) ================= */
 const PERFIS={ // f = face frontal, p = profundidade (mm) e cor da legenda padrão de serralheria
   '15x15':{f:15,p:15,cor:'#ffff33'},'20x20':{f:20,p:20,cor:'#ff2a1a'},'25x25':{f:25,p:25,cor:'#33ffff'},'20x30':{f:20,p:30,cor:'#adff2f'},
@@ -3331,7 +3331,7 @@ const tubDesc=(k,parede)=>`Tubo ${k==='20x40'?'Retangular 20 x 40':(PERFIS[k].f=
 /* ---------- cálculo de uma face (coordenadas locais: x largura, y altura, z profundidade) ---------- */
 function calcFace(f,o){
   const pf=PERFIS[o.perfil],pi=PERFIS[o.perfilInt]||pf;const a=pf.f,p=pf.p,ai=pi.f;const pv=PERFIS[o.perfilV]||pi,aiV=pv.f,PV=o.perfilV||o.perfilInt;
-  const W=f.W,H=f.H;const box=f.prof>p+20;const D=box?f.prof:p;
+  const W=f.W,H=f.H;const prof=f.junta==='fundo'?0:f.prof;const box=prof>p+20;const D=box?prof:p;
   const pers=f.modo==='pers';
   // travas na medida da chapa de ACM (1.220 / 1.500 ou outra): centralizadas ou com a sobra à esquerda / direita
   const passo=f.modo==='passo'?Math.max(200,+f.passoV||1220):0;let pxs=null;
@@ -3370,12 +3370,18 @@ function calcFace(f,o){
   if(hCont){const x0=bays[0][0],x1=bays[nb-1][1];rows.forEach(yc=>M({x0,x1,y0:yc-ai/2,y1:yc+ai/2,z0:zi0,z1:zi1,perfil:o.perfilInt,len:x1-x0,tipo:'Travessa horizontal'}))}
   else rows.forEach(yc=>bays.forEach(([x0,x1])=>M({x0,x1,y0:yc-ai/2,y1:yc+ai/2,z0:zi0,z1:zi1,perfil:o.perfilInt,len:x1-x0,tipo:'Travessa horizontal'})));
   if(o.trav40){const [q0,q1]=zt(r40);bays.forEach(([x0,x1])=>M({x0,x1,y0:y40-r40.f/2,y1:y40+r40.f/2,z0:q0,z1:q1,perfil:'20x40',len:x1-x0,tipo:'Travessa de reforço 20x40'}))}
-  if(box){quadro(D-p,'quadro traseiro');
-    vcs.forEach((c,i)=>{if(i===0&&sI)return;const w=vw(i);const P=(i===0||i===nb)?o.perfil:PV;
+  // fundo da caixa com travas próprias: calcula como um quadro simples e leva para trás
+  let FR=null;if(box&&f.trSep){const t=f.tr||{};FR=calcFace({...f,nV:t.nV,nH:t.nH,modo:t.modo==='passo'?'passo':'prop',passoV:t.passoV||f.passoV,sobra:t.sobra||f.sobra,vaosV:null,vaosH:null,prof:0,trSep:false},{...o,trav40:false});
+    const dz=D-p,ren=t=>t.replace('quadro frontal','quadro traseiro').replace(/^Travessa horizontal$/,'Travessa horizontal (traseira)');FR.mem.forEach(m=>mem.push({...m,z0:m.z0+dz,z1:m.z1+dz,tipo:ren(m.tipo),hz:m.hz?m.hz.replace('frontal','traseiro'):m.hz}));
+    const ext=[0,nb];vcs.forEach((c,i)=>{if(i===0&&sI)return;const ok=ext.includes(i)||FR.vcs.slice(1,-1).some(x=>Math.abs(x-c)<1);if(!ok)return;const w=vw(i);const P=(i===0||i===nb)?o.perfil:PV;
+      [[H-a,H],[0,a]].forEach(([y0,y1])=>M({x0:c-w/2,x1:c+w/2,y0,y1,z0:p,z1:D-p,perfil:P,len:D-2*p,tipo:'Ligação de profundidade'}))});
+    FR={...FR,box:true,D,mem:FR.mem.map(m=>({...m,tipo:ren(m.tipo)}))}}
+  if(box&&!FR){if(!f._semTras)quadro(D-p,'quadro traseiro');
+    vcs.forEach((c,i)=>{if(i===0&&sI)return;if(f._semTras&&i!==0&&i!==nb&&!(f._fVcs||[]).slice(1,-1).some(x=>Math.abs(x-c)<1))return;const w=vw(i);const P=(i===0||i===nb)?o.perfil:PV;
       [[H-a,H],[0,a]].forEach(([y0,y1])=>M({x0:c-w/2,x1:c+w/2,y0,y1,z0:p,z1:D-p,perfil:P,len:D-2*p,tipo:'Ligação de profundidade'}))})}
   // fixação cadeirinha: janelas 15x15 (vão livre entre as faces internas) ou travas a 15 cm do topo e da base; tubo 1 cm mais fino, faceado pelo fundo
   let nJan=0,nTravCad=0;const cadRows=[];const PJ=o.cad?perfilJanela(o.perfil):null;
-  if(o.cad&&PJ){const pj=PERFIS[PJ],aw=pj.f,S=150,zoff=box?D-p:0,z1=zoff+p,z0=z1-pj.p;
+  if(o.cad&&PJ&&!FR&&!f._semTras){const pj=PERFIS[PJ],aw=pj.f,S=150,zoff=box?D-p:0,z1=zoff+p,z0=z1-pj.p;
     const vInt=mem.filter(m=>/^Vertical interna/.test(m.tipo)&&m.z0<zoff+p+1&&m.z1>zoff-1).map(m=>[m.x0,m.x1]);
     const hor=(x0,x1,y0,tp)=>{let segs=[[x0,x1]];vInt.forEach(([v0,v1])=>{segs=segs.flatMap(([s0,s1])=>v1<=s0||v0>=s1?[[s0,s1]]:[[s0,v0],[v1,s1]].filter(([u,w])=>w-u>5))});
       segs.forEach(([s0,s1])=>M({x0:s0,x1:s1,y0,y1:y0+aw,z0,z1,perfil:PJ,len:s1-s0,tipo:tp||'Janela cadeirinha (faceada pelo fundo)'}))};
@@ -3388,7 +3394,8 @@ function calcFace(f,o){
       jan.forEach(j=>{j.vx.forEach(x=>{ver(x,a,a+S+aw);ver(x,H-a-S-aw,H-a)});hor(j.hx[0],j.hx[1],a+S);hor(j.hx[0],j.hx[1],H-a-S-aw);nJan+=2})}}
   const nCant=o.cad?2:0;
   const travFace=(al==='frente'||al==='fundo')&&(pi.p<p||pv.p<p)?(al==='frente'?'PELA FRENTE DO METALON':'PELO FUNDO DO METALON'):'';
-  return {W,H,D,box,a,p,ai,aiV,nb,sI,travFace,horInt:horInteira,nJan,nTravCad,cadRows,nCant,cadModo:o.cadModo,meia:!!o.meia,vcs,rows,y40,mem,al,pers};
+  if(FR){nJan=FR.nJan;nTravCad=FR.nTravCad}
+  return {FR,W,H,D,box,a,p,ai,aiV,nb,sI,travFace,horInt:horInteira,nJan,nTravCad,cadRows,nCant,cadModo:o.cadModo,meia:!!o.meia,vcs,rows,y40,mem,al,pers};
 }
 /* ---------- composição das faces (planta: x para a direita, z para trás) ---------- */
 // a face se liga a quem? (empilhada: a de baixo; em linha/L: a anterior no mesmo nível)
@@ -3400,7 +3407,7 @@ function layoutFaces(faces,o){const p=PERFIS[o.perfil].p;const out=[];
   const ad=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],ng=a=>[-a[0],-a[1],-a[2]];
   faces.forEach((f,i)=>{const W=f._fW!=null?f._fW:f.W,H=f._fH!=null?f._fH:f.H;let O3=[0,0,0],d3=[1,0,0],u3=[0,1,0],n3=[0,0,1];
     if(i>0){const rf=out[faceRef(faces,i)];const j=f.junta||'linha';O3=rf.O3.slice();d3=rf.d3.slice();u3=rf.u3.slice();n3=rf.n3.slice();
-      if(j==='fundo')O3=ad(O3,rf.n3,rf.D);
+      if(j==='fundo')O3=ad(O3,rf.n3,rf.D>p+1?rf.D-p:rf.D);
       else if(j==='cima')O3=ad(O3,rf.u3,rf.H);
       else if(j==='baixo')O3=ad(O3,rf.u3,-H);
       else if(j==='tras'){O3=ad(ad(O3,rf.d3,rf.W),rf.n3,rf.D);d3=rf.n3.slice();n3=ng(rf.d3)}
@@ -3409,12 +3416,14 @@ function layoutFaces(faces,o){const p=PERFIS[o.perfil].p;const out=[];
       else if(j==='lbaixo'){O3=ad(O3,rf.n3,rf.D);u3=rf.n3.slice();n3=rf.u3.slice()}
       else if(j==='frente'){O3=ad(O3,rf.d3,rf.W);d3=ng(rf.n3);n3=ng(rf.d3)}
       else O3=ad(O3,rf.d3,rf.W)}
-    const D=f.prof>p+20?f.prof:p;const hz=Math.abs(u3[1])<0.5;
+    const D=(i>0&&f.junta==='fundo')?p:f.prof>p+20?f.prof:p;const hz=Math.abs(u3[1])<0.5;
     out.push({O3,d3,u3,n3,hz,O:[O3[0],O3[2]],d:[d3[0],d3[2]],n:[n3[0],n3[2]],oy:O3[1],W,H,D})});
   const mo=Math.min(0,...out.map(L=>Math.min(L.O3[1],L.O3[1]+L.H*L.u3[1],L.O3[1]+L.D*L.n3[1])));if(mo<0)out.forEach(L=>{L.O3[1]-=mo;L.oy=L.O3[1]});
   return out}
 function compor(faces,o){const Lf=layoutFaces(faces,o);
-  const out=faces.map((f,i)=>{const F=calcFace(f,o);const ins=f._in||{l:0,b:0};const L=Lf[i];return{f,F,O:L.O,d:L.d,n:L.n,O3:L.O3,d3:L.d3,u3:L.u3,n3:L.n3,hz:L.hz,yb:ins.b,i,ox:ins.l,oy:L.oy+ins.b}});
+  const fdOf={};faces.forEach((f,i)=>{if(i>0&&f.junta==='fundo'){const r0=faceRef(faces,i);if(fdOf[r0]==null)fdOf[r0]=i}});
+  const Fs={};Object.values(fdOf).forEach(j=>{Fs[j]=calcFace(faces[j],o)});
+  const out=faces.map((f,i)=>{const F=Fs[i]||calcFace(fdOf[i]!=null&&(+f.prof||0)>0?{...f,_semTras:true,_fVcs:Fs[fdOf[i]].vcs}:f,o);const ins=f._in||{l:0,b:0};const L=Lf[i];return{f,F,O:L.O,d:L.d,n:L.n,O3:L.O3,d3:L.d3,u3:L.u3,n3:L.n3,hz:L.hz,yb:ins.b,i,ox:ins.l,oy:L.oy+ins.b}});
   // face acrescentada em linha: o contorno de cima e de baixo continua (uma barra só, se couber na barra)
   out.forEach((c,i)=>{if(!c.F.sI||(c.f.junta||'linha')!=='linha')return;const rc=out[faceRef(faces,i)];if(!rc.F.horInt)return;
     c.F.mem.filter(m=>m.hz).forEach(m=>{const rm=rc.F.mem.find(q=>q.hz===m.hz);if(!rm)return;const root=rm.root||rm;
@@ -3548,7 +3557,7 @@ function bbox3(bs){return{x0:Math.min(...bs.map(b=>b.x0)),x1:Math.max(...bs.map(
 function folhaFace(P,c,o,nFaces){
   const F=c.F;const fs=3.1;
   P.push({t:'text',x:18,y:31,s:`${o.un}X`,size:7,bold:true,italic:true,color:'#000000'});
-  P.push({t:'text',x:PW/2,y:30,s:nFaces>1?`FACE ${c.i+1} DE ${nFaces}`:'FACE DA TESTEIRA',size:4.2,bold:true,color:'#000000',anchor:'middle'});
+  P.push({t:'text',x:PW/2,y:30,s:(nFaces>1?`FACE ${c.i+1} DE ${nFaces}`:'FACE DA TESTEIRA')+(c._tras?' — FUNDO DA CAIXA (QUADRO TRASEIRO)':c.F.FR?' — FRENTE DA CAIXA':''),size:4.2,bold:true,color:'#000000',anchor:'middle'});
   const sub=[`${f1(F.W)} x ${f1(F.H)} mm`,F.box?`PROFUNDIDADE ${f0(F.D)} mm (estrutura em caixa)`:'QUADRO SIMPLES',c.i>0?JUNTAS[c.f.junta||'linha'].toUpperCase()+` DA FACE ${(typeof tFaces!=='undefined'&&tFaces.length>c.i?faceRef(tFaces,c.i):c.i-1)+1}`+(JUNTA_HZ(c.f.junta)?' — SEM BARRA NA BORDA DE ENCOSTO (SOLDA NA FACE)':''):'',F.meia?'CANTOS EM MEIA ESQUADRIA 45°':'',F.nJan?`${F.nJan} JANELAS 15x15 P/ CADEIRINHA FACEADAS PELO FUNDO DO METALON`:'',F.nTravCad?'TRAVAS P/ CADEIRINHA A 15 CM DO TOPO E DA BASE, FACEADAS PELO FUNDO DO METALON':'',F.travFace?`TRAVAS INTERNAS FACEADAS ${F.travFace}`:'',c.f._fW&&(Math.abs(c.f._fW-F.W)>0.01||Math.abs(c.f._fH-F.H)>0.01)?`ESTRUTURA P/ ACM (FINAL ${f0(c.f._fW)} x ${f0(c.f._fH)})`:''].filter(Boolean).join('  •  ');
   P.push({t:'text',x:PW/2,y:35,s:sub,size:2.6,color:'#555555',anchor:'middle'});
   if(F.nCant)P.push({t:'text',x:PW/2,y:39,s:fit('TRAVAMENTO: 2 CANTONEIRAS INTERNAS AJR 003 EMBAIXO — FIXAR ANTES NA PAREDE, ALINHADAS COM A FACE INTERNA DO METALON; PARAFUSAR POR BAIXO',250,2.1),size:2.1,bold:true,color:'#e8590c',anchor:'middle'});
@@ -3659,7 +3668,7 @@ function buildTesteira(){
     P.push({t:'text',x:12,y,s:`Quantidades por unidade. Total para ${o.un} un.: `+Object.entries(totP).map(([k,v])=>`${k.toUpperCase()}: ${f1(v/1000)} m`).join('   •   ')+(fx.length?'   •   '+fx.join('   •   '):''),size:2.4,bold:true,color:'#000000'});
     if(ctx.obs)P.push({t:'text',x:12,y:y+5,s:'OBS.: '+fit(ctx.obs,200,2.4),size:2.4,color:'#c92a2a',bold:true})}
   // ---------- uma folha por face ----------
-  comp.forEach(c=>{const P=[];frame(P,ctx,pg);folhaFace(P,c,o,comp.length);pages.push(P);tags.push('FACE '+(c.i+1))});
+  comp.forEach(c=>{const P=[];frame(P,ctx,pg);folhaFace(P,c,o,comp.length);pages.push(P);tags.push('FACE '+(c.i+1));if(c.F.FR){const Q=[];frame(Q,ctx,pg);folhaFace(Q,{...c,F:c.F.FR,_tras:true},o,comp.length);pages.push(Q);tags.push('FACE '+(c.i+1)+' FUNDO')}});
   // ---------- plano de corte ----------
   const plano=planoCorte(lista,o.un,o.barra,o.serra);
   {let P=null,y=0;const novo=()=>{P=[];frame(P,ctx,pg);P.push({t:'text',x:PW/2,y:30,s:`PLANO DE CORTE — BARRAS DE ${f0(o.barra)} MM (${o.un} UN.)`,size:4,bold:true,color:'#000000',anchor:'middle'});pages.push(P);tags.push('PLANO DE CORTE');y=38};novo();
@@ -3753,7 +3762,7 @@ function renderFaces(){
     <div class="g4">
       <div><label class="f">Largura (mm)</label><input type="number" inputmode="decimal" data-k="W" value="${f.W}"></div>
       <div><label class="f">Altura (mm)</label><input type="number" inputmode="decimal" data-k="H" value="${f.H}"></div>
-      <div><label class="f">Profundidade (mm)</label><input type="number" inputmode="decimal" data-k="prof" value="${f.prof||0}" placeholder="0 = quadro simples"></div>
+      ${i&&f.junta==='fundo'?`<div><label class="f">Profundidade</label><input type="text" disabled value="fecha o fundo da face ${faceRef(tFaces,i)+1}"></div>`:`<div><label class="f">Profundidade (mm)</label><input type="number" inputmode="decimal" data-k="prof" value="${f.prof||0}" placeholder="0 = quadro simples"></div>`}
       ${i?`<div><label class="f">Junção com a face ${i}</label><select data-k="junta">${Object.entries(JUNTAS).map(([k,v])=>`<option value="${k}"${(f.junta||'linha')===k?' selected':''}>${v}</option>`).join('')}</select></div>`:''}
     </div>
     <div class="g4">
@@ -3768,6 +3777,12 @@ function renderFaces(){
 function renderFixPick(){try{ancTiposRender()}catch(e){}const b=$('#tFixBox');if(!b)return;
   b.innerHTML=fixacoes.length?fixacoes.map(f=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:8px 11px;font-size:13px"><input type="checkbox" data-fx="${esc(f.id)}"${fixSel.has(f.id)?' checked':''}><span class="sw" style="background:${f.cor||'#ff6633'};width:12px;height:12px;border-radius:3px;display:inline-block"></span>${esc(f.nome)}</label>`).join(''):'<p class="note" style="margin:0">Nenhuma fixação cadastrada ainda. Cadastre em <b>Cadastros › Fixações</b> e ela aparece aqui para escolher.</p>';
   const l=$('#fixList');if(l)l.innerHTML=fixacoes.length?fixacoes.map(f=>`<button class="type" data-fxe="${esc(f.id)}" style="grid-template-columns:auto 1fr">${f.img?`<img src="${f.img.src}" style="width:44px;height:34px;object-fit:contain;border-radius:5px;background:#fff;border:2px solid ${f.cor||'#ff6633'}">`:`<span style="width:22px;height:22px;border-radius:5px;background:${f.cor||'#ff6633'}"></span>`}<div><b>${esc(f.nome)}</b><div class="d">${esc(FIX_POS[f.pos]||'')} • ${f.qtd||1} por posição • ${Math.round(f.comp||0)} mm, aba ${f.aba||0} mm${f.custo?' • R$ '+String(f.custo.toFixed(2)).replace('.',',')+'/un.':' • sem custo'}${f.desc?' • '+esc(f.desc):''}</div></div></button>`).join(''):'<p class="note">Nenhuma fixação cadastrada.</p>'}
+function trasHTML(f){const t=f.tr||{};let a={nV:0,nH:0};try{const F=calcFace(f,lerOpcoes());if(F.FR)a={nV:F.FR.nb-1,nH:F.FR.rows.length};else a={nV:F.nb-1,nH:0}}catch(e){}
+  return `<div class="trBox" style="margin-top:8px;padding:8px 10px;border:1px dashed #b197fc;border-radius:8px;background:#f8f0fc"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-trsep ${f.trSep?'checked':''}> <b>Fundo da caixa com travas próprias</b> <span class="note" style="margin:0">(senão o fundo repete as travas verticais da frente)</span></label>`+
+  (f.trSep?`<div class="g4" style="margin-top:6px"><div><label class="f">Travas verticais do fundo${t.nV!=null?' <a href="#" data-trauto="nV" style="color:var(--pink)">auto</a>':' (auto)'}</label><div class="stp"><button data-trsub="nV">−</button><input type="number" inputmode="numeric" min="0" data-kt="nV" value="${t.nV!=null?t.nV:a.nV}"><button data-tradd="nV">+</button></div></div>
+    <div><label class="f">Travas horizontais do fundo${t.nH!=null?' <a href="#" data-trauto="nH" style="color:var(--pink)">auto</a>':' (auto)'}</label><div class="stp"><button data-trsub="nH">−</button><input type="number" inputmode="numeric" min="0" data-kt="nH" value="${t.nH!=null?t.nH:a.nH}"><button data-tradd="nH">+</button></div></div>
+    <div><label class="f">Distribuição do fundo</label><select data-kt="modo"><option value="prop"${t.modo!=='passo'?' selected':''}>Proporcionais</option><option value="passo"${t.modo==='passo'?' selected':''}>Na medida da chapa de ACM</option></select></div>
+    ${t.modo==='passo'?`<div><label class="f">Distância (mm)</label><input type="number" inputmode="numeric" data-kt="passoV" value="${t.passoV||f.passoV||1220}"></div>`:'<div></div>'}</div><div class="note">A frente usa as travas de cima; o fundo sai numa folha separada na FP (FACE — FUNDO DA CAIXA).</div>`:'')+`</div>`}
 function autoCont(f){try{const F=calcFace(f,lerOpcoes());return{nV:F.nb-1,nH:F.rows.length}}catch(e){return{nV:0,nH:0}}}
 function syncAuto(){document.querySelectorAll('#tFaces .fcard').forEach(c=>{const f=tFaces[+c.dataset.i];if(!f)return;const a=autoCont(f);
   ['nV','nH'].forEach(k=>{const inp=c.querySelector(`[data-k=${k}]`);if(inp&&f[k]==null&&f.modo!=='pers'&&document.activeElement!==inp)inp.value=a[k]});['vaosV','vaosH'].forEach(k=>{const r=c.querySelector(`[data-rest=${k}]`);if(r&&f[k])r.value=f1((k==='vaosV'?f.W:f.H)-f[k].reduce((s,v)=>s+v,0))})})}
@@ -3792,7 +3807,9 @@ $('#tFaces').addEventListener('input',e=>{const c=e.target.closest('.fcard');con
   if(k==='modo'){f.modo=e.target.value;if(f.modo==='pers')paraPers(f);renderFaces();tAtualizar();return}
   if(k==='nV'||k==='nH'){const v=e.target.value.trim();f[k]=v===''?null:Math.max(0,Math.round(num(v))||0)}else f[k]=(k==='junta'||k==='alinha'||k==='sobra')?e.target.value:num(e.target.value);if(k==='sobra'){renderFaces();tAtualizar();return}if(k==='prof'||k==='junta'||k==='W'||k==='H')v3Fit=false;tAtualizar()});
 $('#tFaces').addEventListener('click',e=>{const b=e.target.closest('[data-passo]');if(!b)return;const c=b.closest('.fcard');if(!c)return;const f=tFaces[+c.dataset.i];f.passoV=+b.dataset.passo;renderFaces();tAtualizar()});
-$('#tFaces').addEventListener('change',e=>{const k=e.target.dataset.k;if(k==='passoV'){renderFaces();return}if(k==='junta'){v3Fit=true;acmUI();tAtualizar()}
+$('#tFaces').addEventListener('change',e=>{if(e.target.matches('[data-trsep]')){const f=tFaces[+e.target.closest('.fcard').dataset.i];f.trSep=e.target.checked;if(f.trSep&&!f.tr){let nV=null;try{nV=calcFace(f,lerOpcoes()).nb-1}catch(er){}f.tr={nV,nH:0,modo:'prop'}}renderFaces();v3Fit=false;tAtualizar();return}
+  {const kt=e.target.dataset.kt;if(kt){const f=tFaces[+e.target.closest('.fcard').dataset.i];const t=f.tr||(f.tr={});const v=e.target.value.trim();if(kt==='modo')t.modo=v;else t[kt]=v===''?null:Math.max(0,Math.round(num(v))||0);renderFaces();tAtualizar();return}}
+  const k=e.target.dataset.k;if(k==='passoV'){renderFaces();return}if(k==='junta'){v3Fit=true;acmUI();tAtualizar()}
   if(k==='W'||k==='H'){const c=e.target.closest('.fcard');if(c){const f=tFaces[+c.dataset.i];if(f&&f.semDiv&&!cabeLim(f.W,f.H))delete f.semDiv}v3Fit=true;tAtualizar()}});
 // ---------- divisão automática: mais de 6 m de comprimento ou 2 m de altura ----------
 const MAX_L=6000,MAX_C=2100;const MAX_W=MAX_L,MAX_H=MAX_C;
@@ -3839,14 +3856,15 @@ function desfazDivisao(grp){const idx=tFaces.map((f,k)=>f.grp===grp?k:-1).filter
   tFaces.forEach((g,k)=>{if(k<i0+n||g.ref==null)return;if(g.ref>=i0&&g.ref<i0+n)g.ref=i0;else if(g.ref>=i0+n)g.ref-=n-1});
   tFaces.splice(i0,n,o);return true}
 $('#tFaces').addEventListener('click',e=>{const c=e.target.closest('.fcard');
+  {const ta=e.target.closest('[data-tradd],[data-trsub],[data-trauto]');if(ta&&c){e.preventDefault();const f=tFaces[+c.dataset.i];const t=f.tr||(f.tr={});if(ta.dataset.trauto){t[ta.dataset.trauto]=null}else{const k=ta.dataset.tradd||ta.dataset.trsub;let cur=t[k];if(cur==null){try{const F=calcFace(f,lerOpcoes());cur=F.FR?(k==='nV'?F.FR.nb-1:F.FR.rows.length):0}catch(er){cur=0}}t[k]=Math.max(0,cur+(ta.dataset.tradd?1:-1))}renderFaces();tAtualizar();return}}
   const dd=e.target.closest('[data-desdiv]');if(dd){if(desfazDivisao(dd.dataset.desdiv)){$('#tDivMsg').innerHTML='<div class="msg ok">Divisão desfeita — a face voltou ao tamanho inteiro. Escolha de novo como dividir (ou manter).</div>';renderFaces();acmUI();v3Fit=true;tAtualizar()}return}
   const au=e.target.closest('[data-auto]');if(au&&c){e.preventDefault();tFaces[+c.dataset.i][au.dataset.auto]=null;renderFaces();tAtualizar();return}
   const ad=e.target.closest('[data-addt],[data-subt]');if(ad&&c){const fc=tFaces[+c.dataset.i];const k=ad.dataset.addt||ad.dataset.subt;const cur=autoCont(fc)[k];const nn=Math.max(0,cur+(ad.dataset.addt?1:-1));if(fc.modo==='pers')ajustaVaos(fc,k==='nV'?'vaosV':'vaosH',nn);else fc[k]=nn;renderFaces();tAtualizar();return}
   const b=e.target.closest('[data-del]');if(!b)return;removeFace(+b.dataset.del);renderFaces();v3Fit=true;tAtualizar()});
 document.querySelectorAll('[data-addf]').forEach(b=>b.onclick=()=>{const pv=tFaces[tFaces.length-1];const j=b.dataset.addf;
-  tFaces.push({W:(j==='linha'||j==='fundo'||JUNTA_HZ(j))?pv.W:Math.max(300,pv.prof||600),H:JUNTA_HZ(j)?Math.max(300,pv.prof||600):pv.H,prof:pv.prof||0,junta:j});tEdFace=tFaces.length-1;renderFaces();renderEditor();v3Fit=true;tAtualizar()});
+  tFaces.push({W:(j==='linha'||j==='fundo'||JUNTA_HZ(j))?pv.W:Math.max(300,pv.prof||600),H:JUNTA_HZ(j)?Math.max(300,pv.prof||600):pv.H,prof:j==='fundo'?0:pv.prof||0,junta:j});if(j==='fundo'&&!((+pv.prof||0)>60))pv.prof=300;tEdFace=tFaces.length-1;renderFaces();renderEditor();v3Fit=true;tAtualizar()});
 document.querySelectorAll('[data-modelo]').forEach(b=>b.onclick=()=>{const a=tFaces[0];const W=a.W,H=a.H,P=a.prof||0,S=Math.max(400,P||600);
-  tFaces={simples:[{W,H,prof:0,junta:'linha'}],caixa:[{W,H,prof:Math.max(P,300),junta:'linha'}],L:[{W,H,prof:P,junta:'linha'},{W:S,H,prof:P,junta:'tras'}],
+  tFaces={simples:[{W,H,prof:0,junta:'linha'}],caixa:[{W,H,prof:Math.max(P,300),junta:'linha'},{W,H,prof:0,junta:'fundo'}],L:[{W,H,prof:P,junta:'linha'},{W:S,H,prof:P,junta:'tras'}],
     U:[{W:S,H,prof:P,junta:'linha'},{W,H,prof:P,junta:'tras'},{W:S,H,prof:P,junta:'tras'}]}[b.dataset.modelo];
   renderFaces();v3Fit=true;tAtualizar()});
 $('#tPgPick').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b)return;tSelPage=b.dataset.pg;tRender()};
@@ -3893,14 +3911,16 @@ function gravaPos(f,V,H){const r=v=>Math.round(v*100)/100;f.modo='pers';
   f.vaosV=V.map((x,i)=>r(x-(i?V[i-1]:0)));f.vaosH=H.map((y,i)=>r(y-(i?H[i-1]:0)))}
 function renderEditor(){const box=$('#tEd');if(!box)return;
   if(tEdFace>=tFaces.length)tEdFace=0;const f=tFaces[tEdFace];
-  $('#tEdPick').innerHTML=tFaces.length>1?tFaces.map((x,i)=>`<button class="chip${i===tEdFace?' on':''}" data-edf="${i}">Face ${i+1}</button>`).join(''):'';
+  if(!((+f.prof||0)>60))tEdTras=false;
+  $('#tEdPick').innerHTML=tFaces.length>1?tFaces.map((x,i)=>{const cx=false,nm=tFaces.length>1?`Face ${i+1}`:'';return cx?`<button class="chip${i===tEdFace&&!tEdTras?' on':''}" data-edf="${i}" data-tras="0">${nm?nm+' — ':''}Frente</button><button class="chip${i===tEdFace&&tEdTras?' on':''}" data-edf="${i}" data-tras="1">${nm?nm+' — ':''}Fundo</button>`:`<button class="chip${i===tEdFace?' on':''}" data-edf="${i}" data-tras="0">Face ${i+1}</button>`}).join(''):'';
   let F;try{F=calcFace(f,lerOpcoes())}catch(e){box.innerHTML=`<div class="msg err">${esc(e.message)}</div>`;return}
+  const edTras=tEdTras&&!!F.FR;if(edTras)F=F.FR;
   const VW=1000,m=120;const s=Math.min((VW-2*m)/F.W,620/F.H);const VH=F.H*s+2*m;const ox=(VW-F.W*s)/2,oy=m;
   const X=x=>ox+x*s,Y=y=>oy+(F.H-y)*s;const P=(x,y)=>`left:${x/VW*100}%;top:${y/VH*100}%`;
   const front=F.mem.filter(q=>q.z0<F.p+1&&q.tipo!=='Ligação de profundidade');
   let svg=`<svg viewBox="0 0 ${VW} ${VH}" style="display:block;width:100%;height:auto;touch-action:none">`;
   front.forEach(q=>{const trV=q.tipo.startsWith('Vertical interna'),trH=q.tipo==='Travessa horizontal';
-    svg+=`<rect x="${X(q.x0)}" y="${Y(q.y1)}" width="${Math.max(2,(q.x1-q.x0)*s)}" height="${Math.max(2,(q.y1-q.y0)*s)}" fill="${PERFIS[q.perfil].cor}" stroke="#1a1a1a" stroke-width="0.6"${trV?` data-drag="V" data-x="${(q.x0+q.x1)/2}" style="cursor:ew-resize"`:trH?` data-drag="H" data-y="${(q.y0+q.y1)/2}" style="cursor:ns-resize"`:''}/>`});
+    svg+=`<rect x="${X(q.x0)}" y="${Y(q.y1)}" width="${Math.max(2,(q.x1-q.x0)*s)}" height="${Math.max(2,(q.y1-q.y0)*s)}" fill="${PERFIS[q.perfil].cor}" stroke="#1a1a1a" stroke-width="0.6"${edTras?'':trV?` data-drag="V" data-x="${(q.x0+q.x1)/2}" style="cursor:ew-resize"`:trH?` data-drag="H" data-y="${(q.y0+q.y1)/2}" style="cursor:ns-resize"`:''}/>`});
   const ln=(x1,y1,x2,y2)=>svg+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COR_DIM}" stroke-width="1"/>`;
   // linhas de cota
   const yT=Y(F.H)-45,xL=X(0)-55,xR=X(F.W)+55,yB=Y(0)+45;
@@ -3951,7 +3971,9 @@ $('#tEd').addEventListener('pointermove',e=>{if(!edDrag)return;const {r,svg,c,k}
 const edSolta=e=>{if(!edDrag)return;const {c,k,orig,cur,copia}=edDrag;edDrag=null;if(copia)Object.assign(c.f,copia);if(Math.abs(cur-orig)<0.01){renderEditor();$('#tEdMsg').innerHTML='';return}
   const pos=posDe(c.f,c.F);const V=pos.V.slice(),H=pos.H.slice();const L=k==='V'?V:H;const ix=L.findIndex(x=>Math.abs(x-orig)<0.01);if(ix>=0)L[ix]=cur;edAplicar(c.f,c.F,V,H)};
 $('#tEd').addEventListener('pointerup',edSolta);$('#tEd').addEventListener('pointercancel',edSolta);
-$('#tEdPick').onclick=e=>{const b=e.target.closest('[data-edf]');if(!b)return;tEdFace=+b.dataset.edf;renderFaces();renderEditor()};
+$('#tEdPick').onclick=e=>{const b=e.target.closest('[data-edf]');if(!b)return;tEdFace=+b.dataset.edf;tEdTras=b.dataset.tras==='1';
+  if(tEdTras){const f=tFaces[tEdFace];if(!f.trSep){f.trSep=true;if(!f.tr){let nV=null;try{nV=calcFace(f,lerOpcoes()).nb-1}catch(er){}f.tr={nV,nH:0,modo:'prop'}}}}
+  renderFaces();renderEditor();tAtualizar();if(tEdTras)setTimeout(()=>{const el=document.querySelector('#tFaces .fcard.edSel .trBox');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.boxShadow='0 0 0 3px #b197fc';setTimeout(()=>el.style.boxShadow='',1500)}},150)};
 document.addEventListener('click',e=>{const z=e.target.closest('#tEdSlot .edZoom');if(!z)return;const g=$('#tGrid'),k=z.closest('.card')===g.children[0]?'edZ1':'edZ2';const on=!g.classList.contains(k);g.classList.remove('edZ1','edZ2');if(on)g.classList.add(k);z.textContent=on?'⤡':'⤢';g.querySelectorAll('.edZoom').forEach(x=>{if(x!==z)x.textContent='⤢'});try{v3Fit=true;tRender()}catch(_){}});
 
 /* proteção nas soldas (sem pintura): vai na própria folha de montagem da serralheria */
@@ -4054,7 +4076,7 @@ function acmFaces(faces,o){const on=tAcm.on,env=on&&tAcm.inst!=='rente',r=acmRed
       if(!s){fl[k]=env;ai[k]=0;ins[k]=env?r:0}
       else if(s==='emenda'){fl[k]=env&&todas;ai[k]=jm/2;ins[k]=(fl[k]?r:0)+ai[k]}
       else{fl[k]=false;ai[k]=0;ins[k]=0}});
-    const g={...f,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
+    const g={...f,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&f.junta!=='fundo'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
     if(f.modo==='pers'){if(g.vaosV&&g.vaosV.length)g.vaosV=[g.vaosV[0]-ins.l,...g.vaosV.slice(1)];if(g.vaosH&&g.vaosH.length)g.vaosH=[g.vaosH[0]-ins.b,...g.vaosH.slice(1)]}
     return g})}
 function acmLargs(){const op=ACM_LARG[tAcm.esp]||ACM_LARG[3];return tAcm.chapa!=='auto'&&op.includes(+tAcm.chapa)?[+tAcm.chapa]:op}
