@@ -967,7 +967,7 @@ OUTRO_H.planaAcm=v=>{document.getElementById('plAcmSel').value=JSON.stringify({n
 const PLANA_MATS=[['acr3','Acrílico 3 mm'],['acr5','Acrílico 5 mm'],['acr6','Acrílico 6 mm'],['acr8','Acrílico 8 mm'],['acr10','Acrílico 10 mm'],['acm3','ACM 3 mm'],['acm5','ACM 5 mm'],['pvc10','PVC 10 mm'],['pvc20','PVC 20 mm'],['pvc30','PVC 30 mm']];
 function bbCor(){const n=(($('#bbCor')||{}).value||'').trim();return n?n.toUpperCase():'A DEFINIR'}
 function bbPaginas(){const ades=(($('#bbFundo')||{}).value)==='adesivo';const cor=bbCor();const d=+(($('#bbFolga')||{}).value)||30;
-  return [{setor:'ROUTER',titulo:'ACM VAZADO — CORTE DA LETRA (ACM 3 MM)',material:'ACM',espessura:'3MM',cor:'BRANCO',textura:'----',linhas:[{offset:0,legenda:'CORTE EXTERNO',cor:'#ff00c0'}]},
+  return [{setor:'ROUTER',titulo:'ACM VAZADO — CORTE DA LETRA (ACM 3 MM) — ARQUIVO ESPELHADO (CORTE PELO VERSO)',espelhar:true,material:'ACM',espessura:'3MM',cor:'BRANCO',textura:'----',linhas:[{offset:0,legenda:'CORTE EXTERNO',cor:'#ff00c0'}]},
    ades?{setor:'IMPRESSÃO',titulo:`FUNDO DO ACM VAZADO — ADESIVO DE RECORTE ${cor} (ARQUIVO +${d} MM, DUPLA FACE)`,material:'ADESIVO',espessura:'----',cor,textura:'----',linhas:[{offset:d,legenda:`CORTE EXTERNO (ARQUIVO +${d} MM)`,cor:'#ff00c0'}]}
         :{setor:'ROUTER',titulo:`FUNDO DO ACM VAZADO — ACRÍLICO ${cor} (ARQUIVO +${d} MM, DUPLA FACE)`,material:'ACRÍLICO',espessura:'5MM',cor,textura:'----',linhas:[{offset:d,legenda:`CORTE EXTERNO (ARQUIVO +${d} MM)`,cor:'#ff00c0'}]},
    {tipo:'led',setor:'ELÉTRICA',titulo:'DISTRIBUIÇÃO DE LED — COM REATOR',led:{larg:75,alt:15,gap:80,watts:1.2,margem:45,fileiras:70,minDist:45,base:-2}}];}
@@ -3126,6 +3126,8 @@ function curvaFiel(p,f,aberto){const TOL=0.05,G=2;const H=new Map();const key=(x
   const fim=f.s;if(Math.hypot(cur[0]-fim[0],cur[1]-fim[1])>TOL)return false;
   return true}
 // arquivo de produção: só os vetores, em tamanho real (1:1), uma peça por arquivo
+// ACM vazado é cortado PELO VERSO: o arquivo da router sai espelhado (vira na horizontal)
+function espelhaVec(vec){const all=vec.flatMap(v=>v.polys||[]);if(!all.length)return vec;const b=bbox(all);const cx=b.x0+b.x1;return vec.map(v=>({...v,polys:(v.polys||[]).map(q=>q.map(([x,y])=>[cx-x,y]))}))}
 function vecPDF(vec,M=10){
   const all=vec.flatMap(v=>v.polys);if(!all.length)return null;const b=bbox(all);
   const W=b.w+2*M,H=b.h+2*M;const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:[W,H],orientation:W>H?'l':'p',compress:true});
@@ -3142,16 +3144,17 @@ function letraArqs(d,msg){const out=[];
     {const v=vecPDF([{color:'#000000',polys:d.orig}]);if(v)out.push({name:nomeArq(`${base} - ORIGINAL.pdf`),label:'ORIGINAL (arquivo do cliente em linha preta)',buf:v.buf,dim:`${fmt(v.w)} × ${fmt(v.h)} mm`})}
     {const b=bbox(d.orig),MG=50;const rect=[[b.x0-MG,b.y0-MG],[b.x1+MG,b.y0-MG],[b.x1+MG,b.y1+MG],[b.x0-MG,b.y1+MG]];
      const v=vecPDF([{color:'#000000',polys:[rect]},{color:'#000000',polys:d.orig},...(d.furos?[{color:'#e03131',polys:d.furos.map(f=>circ(f.c,FURO_D/2))}]:[]),...(d.furosHalo&&d.furosHalo.length?[{color:'#e8590c',polys:d.furosHalo.flatMap(f=>[circ(f.c,3),[[f.c[0]-8,f.c[1]],[f.c[0]+8,f.c[1]]],[[f.c[0],f.c[1]-8],[f.c[0],f.c[1]+8]]])}]:[])],1);if(v)out.push({name:nomeArq(`${base} - MOLDE KRAFT (P1).pdf`),label:'MOLDE KRAFT — setor P1 (arte + margem de 5 cm)',buf:v.buf,dim:`${fmt(v.w)} × ${fmt(v.h)} mm`})}
-    d.info.forEach(inf=>{const v=vecPDF(inf.vec||[]);if(!v)return;const pg=inf.pg;
+    d.info.forEach(inf=>{const pg=inf.pg;const v=vecPDF(pg&&pg.espelhar?espelhaVec(inf.vec||[]):(inf.vec||[]));if(!v)return;
       const semZip=pg.tipo==='led';let nm=(pg.tipo==='led'?'ELETRICA - posicao dos LEDs':(pg.tipo==='chapa'?'FILETE - '+(pg.material||'chapa'):(pg.material||pg.titulo||'peca')+(pg.espessura&&pg.espessura!=='----'?' '+pg.espessura:'')));
-      cnt[nm]=(cnt[nm]||0)+1;if(cnt[nm]>1)nm+=' '+cnt[nm];
+      cnt[nm]=(cnt[nm]||0)+1;if(cnt[nm]>1)nm+=' '+cnt[nm];if(pg.espelhar)nm+=' - ESPELHADO (corte pelo verso)';
       out.push({name:nomeArq(`${base} - ${nm}.pdf`),label:nm,buf:v.buf,dim:`${fmt(v.w)} × ${fmt(v.h)} mm`,semZip})});
     d.info.forEach(inf=>{if(inf.l3d)try{out.push(...l3dArquivos(inf.l3d,base))}catch(er){console.error('STL',er)}});
     if(d.furosHalo&&d.furosHalo.length&&typeof hcSTL==='function')try{const buf=hcSTL({sup:d.furosHalo,hc:hcCfg()});if(buf)out.push({name:nomeArq(`${base} - SUPORTES HALO NA POSICAO.stl`),label:`STL — suportes em L + barra 3/16" na posição (${d.furosHalo.length} un., barra ${hcBarra()} mm)`,buf,dim:'—'})}catch(er){console.error('STL halo',er)}
     for(const N of d.nests){if(N.semQual)continue;const B=N.best;const wm=(B.w/1000).toLocaleString('pt-BR'),hm=(B.h/1000).toLocaleString('pt-BR');
       B.sheets.forEach((sh,k)=>{const vec=[{color:'#adb5bd',polys:[[[0,0],[B.w,0],[B.w,B.h],[0,B.h]]]}];
         sh.items.forEach(it=>{const pc=pieceAt(N.pieces[it.i],it);pc.lines.forEach(l=>vec.push(l))});
-        const v=vecPDF(vec);if(v)out.push({name:nomeArq(`${base} - ${N.nome} CHAPA ${k+1} de ${B.sheets.length} (${B.w}x${B.h}).pdf`),label:`${N.nome==='ACRILICO FUNDO'?'Acrílico do fundo':N.nome==='ACM FUNDO'?'ACM do fundo':N.nome==='ACM FRENTE'?'ACM da frente':N.nome==='ACRILICO'?'Acrílico':'Chapa galvanizada'} — chapa ${k+1} de ${B.sheets.length} (${wm}x${hm} m, encaixe pronto)`,buf:v.buf,dim:`${sh.items.length} peças`})});
+        const esp=/^ACM/.test(N.nome)&&d.info.some(x=>x.pg&&x.pg.espelhar&&/ACM/i.test(x.pg.material||''));
+        const v=vecPDF(esp?espelhaVec(vec):vec);if(v)out.push({name:nomeArq(`${base} - ${N.nome} CHAPA ${k+1} de ${B.sheets.length} (${B.w}x${B.h})${esp?' - ESPELHADO (corte pelo verso)':''}.pdf`),label:`${N.nome==='ACRILICO FUNDO'?'Acrílico do fundo':N.nome==='ACM FUNDO'?'ACM do fundo':N.nome==='ACM FRENTE'?'ACM da frente':N.nome==='ACRILICO'?'Acrílico':'Chapa galvanizada'} — chapa ${k+1} de ${B.sheets.length} (${wm}x${hm} m, encaixe pronto)`,buf:v.buf,dim:`${sh.items.length} peças`})});
       if(msg&&B.prob&&B.prob.length)$('#outMsg').insertAdjacentHTML('beforeend',`<div class="msg err"><b>⚠ Encaixe de ${esc(N.nome)} NÃO conferiu:</b> ${esc(B.prob.join('; '))}. Não mande este arquivo para a máquina — me avise.</div>`);
       if(msg)$('#outMsg').insertAdjacentHTML('beforeend',`<div class="msg ok"><b>${N.nome==='ACRILICO FUNDO'?'Acrílico do fundo':N.nome==='ACM FUNDO'?'ACM do fundo':N.nome==='ACM FRENTE'?'ACM da frente':N.nome==='ACRILICO'?'Acrílico':'Chapa galvanizada'}: ${B.sheets.length} chapa(s) de ${wm}x${hm} m</b> (${(B.util*100).toFixed(1).replace('.',',')}% de aproveitamento).${N.opts.filter(o=>o!==B).map(o=>` Com ${(o.w/1000).toLocaleString('pt-BR')}x${(o.h/1000).toLocaleString('pt-BR')} m seriam ${o.sheets.length} chapa(s), ${(o.util*100).toFixed(1).replace('.',',')}%.`).join('')}${B.naoCabe.length?` ${B.naoCabe.length} peça(s) maiores que a chapa — precisam de emenda.`:''}</div>`)}
     return out}
@@ -3332,7 +3335,7 @@ function calcFace(f,o){
   const pers=f.modo==='pers';
   // travas na medida da chapa de ACM (1.220 / 1.500 ou outra): centralizadas ou com a sobra à esquerda / direita
   const passo=f.modo==='passo'?Math.max(200,+f.passoV||1220):0;let pxs=null;
-  if(passo){const il=(f._in&&f._in.l)||0,WF=f._fW!=null?f._fW:W,mg=Math.max(a+aiV/2,40);const so=f.sobra||'centro';let xs=[];
+  if(passo){const pb=f.passoBase||null;const il=((f._in&&f._in.l)||0)+(pb?pb.x0:0),WF=pb?pb.W:(f._fW!=null?f._fW:W),mg=Math.max(a+aiV/2,40);const so=f.sobra||'centro';let xs=[];
     if(so==='dir')for(let x=passo;x<WF;x+=passo)xs.push(x);else if(so==='esq')for(let x=WF-passo;x>0;x-=passo)xs.unshift(x);else{let n=Math.floor(WF/passo+1e-9);if((WF-n*passo)/2<200&&n>1)n--;const o0=(WF-n*passo)/2;for(let k=0;k<=n;k++)xs.push(o0+k*passo)}
     pxs=xs.map(x=>x-il).filter(x=>x>mg&&x<W-mg)}
   const nb=pers?(f.vaosV||[]).length+1:pxs?pxs.length+1:f.nV!=null?Math.max(0,Math.round(f.nV))+1:Math.max(1,Math.ceil(W/o.vaoV-1e-9));
@@ -3776,7 +3779,7 @@ function tRender(){if(tModo==='desenho'){dRender3D();return}
     const ok3=v3Set(v3Afasta(r.M.acm?r.M.boxes.concat(r.M.acm.boxes):r.M.boxes));$('#t3dNote').hidden=ok3;
     if(!ok3){const P=[];isoPrims(P,r.M.boxes,{x:10,y:10,w:PW-20,h:PH-20});$('#t3dAlt').innerHTML=toSVG(P)}
     const bb=bbox3(r.M.boxes.filter(b=>!b.fix));
-    {const gr=tFaces.map((f,i)=>passaLim(f)?i+1:0).filter(Boolean);if(gr.length)$('#tDivMsg').innerHTML=`<div class="msg warn"><b>Face ${gr.join(', ')}</b> passa do limite de 6.000 x 2.100 mm (um lado até 6.000 e o outro até 2.100). Termine a configuração e depois escolha: <div class="row" style="gap:6px;margin-top:6px;align-items:center"><span class="note" style="margin:0">Cortar:</span><button class="chip${tDivModo==='igual'?' on':''}" data-divmodo="igual" style="padding:6px 10px;font-size:12px">Partes iguais</button><button class="chip${tDivModo==='travas'?' on':''}" data-divmodo="travas" style="padding:6px 10px;font-size:12px">Nas travas (saldo na última peça)</button></div><div class="row" style="gap:6px;margin-top:6px"><button class="btn pink sm" id="tDivBtn" data-dir="V" title="cortes em pé: divide a largura">Dividir na vertical (largura)</button><button class="btn pink sm" id="tDivBtnH" data-dir="H" title="cortes deitados: divide a altura">Dividir na horizontal (altura)</button><button class="btn ghost sm" id="tDivBtnA" data-dir="A">Automático</button><button class="btn ghost sm" id="tDivManter">Manter a estrutura original</button></div></div>`;else if(/tDivBtn/.test($('#tDivMsg').innerHTML))$('#tDivMsg').innerHTML=''}
+    {const gr=tFaces.map((f,i)=>passaLim(f)?i+1:0).filter(Boolean);if(gr.length)$('#tDivMsg').innerHTML=`<div class="msg warn"><b>Face ${gr.join(', ')}</b> passa do limite de 6.000 x 2.100 mm (um lado até 6.000 e o outro até 2.100). Escolha como dividir: <div class="row" style="gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap"><b style="font-size:12px">Nas travas</b> <span class="note" style="margin:0">(corta na trava mais perto de 6 m, sem passar; o saldo fica na última peça)</span></div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn pink sm" id="tDivBtnT" data-dir="V" data-divmodo="travas">Dividir nas travas (largura)</button><button class="btn pink sm" id="tDivBtnTH" data-dir="H" data-divmodo="travas">Dividir nas travas (altura)</button></div><div class="row" style="gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><b style="font-size:12px">Em partes iguais</b></div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn ghost sm" id="tDivBtn" data-dir="V" data-divmodo="igual" title="cortes em pé: divide a largura">Na vertical (largura)</button><button class="btn ghost sm" id="tDivBtnH" data-dir="H" data-divmodo="igual" title="cortes deitados: divide a altura">Na horizontal (altura)</button><button class="btn ghost sm" id="tDivBtnA" data-dir="A" data-divmodo="igual">Automático</button><button class="btn ghost sm" id="tDivManter">Manter a estrutura original</button></div></div>`;else if(/tDivBtn/.test($('#tDivMsg').innerHTML))$('#tDivMsg').innerHTML=''}
     $('#t3dInfo').textContent=`${r.M.comp.length} face(s) • conjunto ${f0(bb.x1-bb.x0)} × ${f0(bb.y1-bb.y0)} × ${f0(bb.z1-bb.z0)} mm (L × A × P)`;
     {const C=setorChips(r.pages,tSelPage,'data-pg');tSelPage=C.sel;$('#tPgPick').innerHTML=C.html;$('#tPrev').innerHTML=C.shown.map(P=>`<div class="pg">${toSVG(P)}</div>`).join('')}
     const t=r.M;$('#tMsg').innerHTML=`<div class="msg ok">${t.comp.map(c=>`F${c.i+1}: ${c.F.nb+1-(c.F.sI?1:0)} verticais, ${c.F.rows.length} travessa(s)`).join(' • ')}${r.o.trav40?' • travessa 20x40':''} • ${r.plano.map(g=>`${g.nBarras} barra(s) de ${g.perfil}${g.parede?' #'+g.parede:''}`).join(', ')} para ${r.o.un} un.${r.M.acm?` • ACM: ${r.M.acm.esc.n} chapa(s) ${f1(r.M.acm.esc.SW/1000)}x5 (${Math.round(r.M.acm.esc.aprov*100)}%), fita ${ACM_FITA[r.M.acm.fitaTipo]} ${f1(r.M.acm.fitaTot)} m`:''}</div>`;
@@ -3819,7 +3822,8 @@ function dividirFace(i,dir){const f=tFaces[i];if(cabeLim(f.W,f.H))return false;l
   const orig=JSON.parse(JSON.stringify(f));const base={...f,grp:'g'+Date.now().toString(36)+i};delete base.ref;delete base.semDiv;delete base._orig;
   const parte=(L,a,b)=>L.filter(x=>x>a+60&&x<b-60).map(x=>r(x-a));
   const novas=[];for(let c=0;c<nW;c++){for(let k=0;k<nH;k++){const g={...base,W:pws[c],H:phs[nH-1-k]};const kb=nH-1-k;/* k=0 é a de CIMA */
-      if(VA.length||HA.length){const V=parte(VA,xs[c],xs[c+1]),H=parte(HA,ys[kb],ys[kb+1]);g.modo='pers';g.nV=V.length;g.nH=H.length;g.vaosV=V.map((x,j)=>r(x-(j?V[j-1]:0)));g.vaosH=H.map((y,j)=>r(y-(j?H[j-1]:0)))}
+      if(f.modo==='passo'&&nH===1){g.modo='passo';g.passoBase={W:f.W,x0:xs[c]};g.nV=null;g.nH=f.nH;g.vaosV=null}
+      else if(VA.length||HA.length){const V=parte(VA,xs[c],xs[c+1]),H=parte(HA,ys[kb],ys[kb+1]);g.modo='pers';g.nV=V.length;g.nH=H.length;g.vaosV=V.map((x,j)=>r(x-(j?V[j-1]:0)));g.vaosH=H.map((y,j)=>r(y-(j?H[j-1]:0)))}
       else{g.nV=null;g.nH=null;g.modo='prop';g.vaosV=null;g.vaosH=null}
       if(c===0&&k===0){g.junta=f.junta||'linha';if(f.ref!=null)g.ref=f.ref;g._orig=orig}else if(k===0){g.junta='linha';g.ref=i+(c-1)*nH}else g.junta='baixo';novas.push(g)}}
   const add=novas.length-1;const ultimaBase=i+(nW-1)*nH;/* face seguinte em linha liga na de cima da última coluna */
@@ -3993,7 +3997,7 @@ $('#tAcmFiles').onclick=async()=>{if(!lastBuild||!lastBuild.M.acm)return;const r
   let blob,name;{const z=new JSZip();fs.forEach(f=>z.file(f.name,f.buf));await zipRmPi(z,`OS ${r.ctx.os||'sem número'} - ${itemArq(r.ctx.item)}`);blob=await z.generateAsync({type:'blob'});name=nomeArq(`OS ${r.ctx.os||'sem número'} - ${itemArq(r.ctx.item)} - ACM router.zip`)}
   try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(!dl){$('#tMsg').insertAdjacentHTML('beforeend','<div class="msg err">Download indisponível nesta visualização.</div>');return}await dl.save({filename:name,data:blob})}catch(e){if(e&&e.code==='declined')return;$('#tMsg').insertAdjacentHTML('beforeend',`<div class="msg err">Não foi possível baixar (${esc(e.code||e.message)}).</div>`)}};
 
-$('#tDivMsg').addEventListener('click',e=>{const dm=e.target.closest('[data-divmodo]');if(dm){tDivModo=dm.dataset.divmodo;document.querySelectorAll('#tDivMsg [data-divmodo]').forEach(b=>b.classList.toggle('on',b.dataset.divmodo===tDivModo));return}const dd=e.target.closest('[data-desdiv]');if(dd){if(desfazDivisao(dd.dataset.desdiv)){$('#tDivMsg').innerHTML='<div class="msg ok">Divisão desfeita — a face voltou ao tamanho inteiro. Escolha de novo como dividir (ou manter).</div>';renderFaces();acmUI();v3Fit=true;tAtualizar()}return}if(e.target.id==='tDivManter'){tFaces.forEach(f=>{if(!cabeLim(f.W,f.H))f.semDiv=true});$('#tDivMsg').innerHTML='<div class="msg ok">Estrutura mantida no tamanho original (sem divisão).</div>';tAtualizar();return}const dv=e.target.closest('[data-dir]');if(!dv)return;for(let i=tFaces.length-1;i>=0;i--)dividirFace(i,dv.dataset.dir);renderFaces();acmUI();v3Fit=true;tAtualizar()});
+$('#tDivMsg').addEventListener('click',e=>{const dm=e.target.closest('[data-divmodo]');if(dm)tDivModo=dm.dataset.divmodo;const dd=e.target.closest('[data-desdiv]');if(dd){if(desfazDivisao(dd.dataset.desdiv)){$('#tDivMsg').innerHTML='<div class="msg ok">Divisão desfeita — a face voltou ao tamanho inteiro. Escolha de novo como dividir (ou manter).</div>';renderFaces();acmUI();v3Fit=true;tAtualizar()}return}if(e.target.id==='tDivManter'){tFaces.forEach(f=>{if(!cabeLim(f.W,f.H))f.semDiv=true});$('#tDivMsg').innerHTML='<div class="msg ok">Estrutura mantida no tamanho original (sem divisão).</div>';tAtualizar();return}const dv=e.target.closest('[data-dir]');if(!dv)return;for(let i=tFaces.length-1;i>=0;i--)dividirFace(i,dv.dataset.dir);renderFaces();acmUI();v3Fit=true;tAtualizar()});
 
 /* ================= ACM nas testeiras ================= */
 const ACM_LEN=5000;const ACM_LARG={3:[1220,1500],4:[1250,1500]};
@@ -4144,7 +4148,7 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
       const m=ret/2,g=ret+30;segs.forEach(([sa,sb],si)=>{if(lados.t)linha(sa+g,Y1-m,sb-g,Y1-m);if(lados.b)linha(sa+g,Y0+m,sb-g,Y0+m)});if(lados.l)linha(X0+m,Y0+g,X0+m,Y1-g);if(lados.r)linha(X1-m,Y0+g,X1-m,Y1-g)}
   });
   // ACM vazado: o recorte da arte entra em cada peça (FP da planificação e arquivo da router)
-  try{const ap=tAcm.apl;if(ap&&ap.tipo==='vazado'&&ap.polys&&ap.polys.length){const F=frenteTesteira({o});const fIdx={};F.faces.forEach(f=>fIdx[f.i+1]=f);const Q=aplPos(F,ap);const k=Q.w/ap.w0;const art=ap.polys.map(q=>q.map(([x,y])=>[Q.x+x*k,Q.y+y*k]));
+  let vazA=null;try{const ap=tAcm.apl;if(ap&&ap.tipo==='vazado'&&ap.polys&&ap.polys.length){const F=frenteTesteira({o});const fIdx={};F.faces.forEach(f=>fIdx[f.i+1]=f);const Q=aplPos(F,ap);const k=Q.w/ap.w0;const art=ap.polys.map(q=>q.map(([x,y])=>[Q.x+x*k,Q.y+y*k]));const d=30;vazA={art,Q,FD:{x:Q.x-d,y:Q.y-d,w:Q.w+2*d,h:Q.h+2*d},ress:!!(ap.fc&&ap.fc.modo==='ress'),nome:vazDesc(),e:vazE(),lw:ap.lw||1.2};
     tipos.forEach(t=>{const f=fIdx[t.face];if(!f)return;const el=t.lados.l?t.e:0,eb=t.lados.b?t.e:0;const px=f.x+t.x0f,py=f.y+t.y0f;t.vaz=clipInter(art.map(q=>q.map(([x,y])=>[x-px+el,y-py+eb])),t.pts).filter(q=>q.length>2);
       t.vazK=t.vaz.length?t.vaz.map(q=>q.length+':'+Math.round(q[0][0])+','+Math.round(q[0][1])).join(';'):''})}}catch(e){console.error('ACM vazado nas peças',e)}
   // agrupa peças iguais
@@ -4157,7 +4161,7 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
   if(!opc.length)throw new Error('ACM: nenhuma peça cabe nas chapas escolhidas.');
   opc.sort((a,b)=>a.n*a.SW-b.n*b.SW||a.n-b.n);const esc=opc[0];
   const fitaM=fita/1000;
-  return {r,t,env,boxes,expl,guias,fitas,pontos,grp,tipos,itens,opc,esc,fitaM,fitaTot:fitaM*o.un*1.1,juntaM:juntaM*o.un,paraf:paraf*o.un,fitaTipo:acmFita(),hex}}
+  return {r,t,env,boxes,expl,guias,fitas,pontos,grp,tipos,vazA,itens,opc,esc,fitaM,fitaTot:fitaM*o.un*1.1,juntaM:juntaM*o.un,paraf:paraf*o.un,fitaTipo:acmFita(),hex}}
 
 /* ---------- folhas ---------- */
 function acmDesc(){const c=tAcm.cor;return c?`${c.nome}${c.marca&&c.marca!=='Minhas cores'?' — '+c.marca+(c.linha?' '+c.linha.replace(/\s*\(.*\)/,''):''):''}${c.acab?' ('+c.acab+')':''}`:'COR A DEFINIR'}
@@ -4189,7 +4193,7 @@ function acmPaginas(A,o,ctx,pages,tags){const pg={setor:'ROUTER'};
       acmDesenhaPeca(P,p,X,Y,s,true);
       if(p.nPartes>1)P.push({t:'text',x:cx+2,y:cy+CH-2,s:'EMENDA '+(g.p.emenda===false?'FORA DA TRAVA — PREVER REFORÇO':'SOBRE TRAVA VERTICAL'),size:2.2,bold:true,color:'#c92a2a'})});
     const ix=222;acmInfoRows(A,o).forEach(([k,v],j)=>{const y=44+j*8;P.push({t:'text',x:ix,y,s:k,size:2.2,color:'#868e96'},{t:'text',x:ix,y:y+3.6,s:fit(v,66,2.6),size:2.6,bold:true,color:'#000000'})});
-    let y=44+acmInfoRows(A,o).length*8+2;acmLegenda(P,ix,y);y+=12;
+    let y=44+acmInfoRows(A,o).length*8+2;acmLegenda(P,ix,y);y+=12;if((A.tipos||[]).some(t=>t.vaz&&t.vaz.length)){P.push({t:'text',x:ix,y,s:'ACM VAZADO: ARQUIVO ESPELHADO',size:2.4,bold:true,color:'#e8590c'},{t:'text',x:ix,y:y+3.4,s:'(corte pelo verso — FP vista pela frente)',size:2.1,color:'#e8590c'});y+=8}
     const nota=A.env?[`Abas = profundidade da estrutura${tAcm.inst==='env2'?' + 20 mm de retorno atrás':''}.`,'Recortes nos cantos para dobrar sem sobrepor.',tAcm.inst==='env2'?`Retorno parafusado POR TRÁS da testeira: ${A.paraf} brocantes Phillips cab. chata (a cada 600 mm).`:'Fita nas laterais dos tubos e nas travas verticais.']:['Corte rente: peça no tamanho exato da face.','Fita em toda a frente da estrutura.'];
     nota.forEach((t,j)=>P.push({t:'text',x:ix,y:y+j*3.6,s:fit(t,66,2.2),size:2.2,color:'#000000'}));
     pages.push(P);tags.push('ACM')}
@@ -4210,14 +4214,19 @@ function acmPaginas(A,o,ctx,pages,tags){const pg={setor:'ROUTER'};
     y+=h+9});
 }
 // arquivos 1:1 para a router: um por chapa (tamanho da chapa)
-function acmArquivos(A,base){const {jsPDF}=window.jspdf;const out=[];const E=A.esc;
+function acmArquivos(A,base){const {jsPDF}=window.jspdf;const out=[];const E=A.esc;const esp=(A.tipos||[]).some(t=>t.vaz&&t.vaz.length);
   E.bins.forEach((b,i)=>{const W=ACM_LEN,H=E.SW;const doc=new jsPDF({unit:'mm',format:[W,H],orientation:'l',compress:true});
-    const tr=(it,pc,q)=>{const r=pc.rot?[q[1],it.bw-q[0]]:q;return[pc.x+r[0],H-(pc.y+r[1])]};
+    const tr=(it,pc,q)=>{const r=pc.rot?[q[1],it.bw-q[0]]:q;const x=pc.x+r[0];return[esp?W-x:x,H-(pc.y+r[1])]};
     b.pcs.forEach(pc=>{const it=pc.it;doc.setLineWidth(0.1);doc.setDrawColor(...hex(ACM_CORTE));it.pts.forEach((q,k)=>{const p=tr(it,pc,q);k?doc.lineTo(p[0],p[1]):doc.moveTo(p[0],p[1])});doc.close();doc.stroke();
       doc.setLineWidth(0.05);doc.setDrawColor(...hex(ACM_VINCO));it.vin.forEach(([a,c])=>{const p=tr(it,pc,a),q=tr(it,pc,c);doc.line(p[0],p[1],q[0],q[1])});
       doc.setLineWidth(0.1);doc.setDrawColor(...hex(ACM_CORTE));(it.vaz||[]).forEach(q=>{q.forEach((v,k)=>{const p=tr(it,pc,v);k?doc.lineTo(p[0],p[1]):doc.moveTo(p[0],p[1])});doc.close();doc.stroke()})});
-    out.push({name:nomeArq(`${base} - ACM ${A.t}mm chapa ${i+1} de ${E.bins.length} (${E.SW}x5000).pdf`),buf:doc.output('arraybuffer')})});
+    out.push({name:nomeArq(`${base} - ACM ${A.t}mm chapa ${i+1} de ${E.bins.length} (${E.SW}x5000)${esp?' - ESPELHADO (corte pelo verso)':''}.pdf`),buf:doc.output('arraybuffer')})});
   if(A._faixa){const f=faixaArquivo(A._faixa,base);if(f)out.push(f)}
+  // ACM vazado: acrílico (ressaltado encaixado ou fundo atrás) + posição dos LEDs
+  if(A.vazA){const V=A.vazA,nm=V.nome.replace(/^ACRÍLICO /,'ACRILICO ').replace(/Í/g,'I');
+    if(V.ress){const v=vecPDF([{color:'#ff00c0',polys:vazOff(V.art,-1)}],10);if(v)out.push({name:nomeArq(`${base} - ${nm} ${V.e}MM - arte menos 1mm (encaixa no vazado) ${f0(V.Q.w-2)}x${f0(V.Q.h-2)}.pdf`),buf:v.buf})}
+    else{const R=[[V.FD.x,V.FD.y],[V.FD.x+V.FD.w,V.FD.y],[V.FD.x+V.FD.w,V.FD.y+V.FD.h],[V.FD.x,V.FD.y+V.FD.h]];const v=vecPDF([{color:'#ff00c0',polys:[R]}],10);if(v)out.push({name:nomeArq(`${base} - FUNDO ${nm} ${V.e}MM (atras do ACM vazado) ${f0(V.FD.w)}x${f0(V.FD.h)}.pdf`),buf:v.buf});
+      try{const LR=vazLedArea(V.art,V.lw);const mods=((LR&&LR.mods)||[]).filter(m=>m.rect).map(m=>m.rect);if(mods.length){const l=vecPDF([{color:'#000000',polys:[R]},{color:'#adb5bd',polys:V.art},{color:'#f08c00',polys:mods}],10);if(l)out.push({name:nomeArq(`${base} - ELETRICA - posicao dos LEDs no fundo do vazado (${mods.length} modulos).pdf`),buf:l.buf})}}catch(e){console.error('LED vazado arquivo',e)}}}
   return out}
 
 /* ---------- interface ---------- */
@@ -4398,7 +4407,7 @@ function vazPaginas(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.t
     const v=view(0,0,F.W,F.H,R);P.push({t:'rect',x:v.X(0),y:v.Y(F.H),w:F.W*v.s,h:F.H*v.s,fill:'#ffffff',stroke:'#212529',lw:0.3});
     art.forEach(p=>P.push({t:'polyf',pts:p.map(([x,y])=>[v.X(x),v.Y(y)]),fill:'none',stroke:MAG,lw:0.25}));
     cotaH(P,v.X(Q.x),v.X(Q.x+Q.w),v.Y(Q.y+Q.h)-2.5,null,fmm(Q.w),2.4,CORT);cotaV(P,v.X(Q.x+Q.w)+2.5,v.Y(Q.y+Q.h),v.Y(Q.y),null,fmm(Q.h),2.4,CORT);
-    P.push({t:'text',x:PW/2,y:158,s:'CORTAR O ACM PELO CONTORNO DA ARTE (MIOLO VAZIO). O FUNDO DE ACRÍLICO FICA ATRÁS (PRÓXIMA FOLHA).',size:2.6,bold:true,color:CORT,anchor:'middle'});
+    P.push({t:'text',x:PW/2,y:154,s:'ARQUIVO DA ROUTER ESPELHADO — O ACM VAZADO É CORTADO PELO VERSO (DESENHO DA FP VISTO PELA FRENTE).',size:2.6,bold:true,color:'#e8590c',anchor:'middle'});P.push({t:'text',x:PW/2,y:158,s:'CORTAR O ACM PELO CONTORNO DA ARTE (MIOLO VAZIO). O FUNDO DE ACRÍLICO FICA ATRÁS (PRÓXIMA FOLHA).',size:2.6,bold:true,color:CORT,anchor:'middle'});
     pages.push(P);tags.push('ACM VAZADO')}
   if(isRess){const P=[];frame(P,ctx,{setor:'ROUTER'});cab(P,`ACRÍLICO RESSALTADO — ${vazDesc()} ${vazE()} MM (ARTE −1 MM)`,`${ap.nome||'arte'} • peça ${f0(Q.w-2)} x ${f0(Q.h-2)} mm • chapa 2000 x 1000 (2x1)`);
     const v=view(Q.x,Q.y,Q.w,Q.h,R);vazOff(art,-1).forEach(p=>P.push({t:'polyf',pts:p.map(([x,y])=>[v.X(x),v.Y(y)]),fill:'none',stroke:MAG,lw:0.3}));
@@ -4413,7 +4422,7 @@ function vazPaginas(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.t
     P.push({t:'text',x:PW/2,y:158,s:`CORTAR O ACRÍLICO ${vazE()} MM NESSA MEDIDA. COLAR ATRÁS DO ACM COM DUPLA FACE. LED FICA NESTE FUNDO.`,size:2.6,bold:true,color:MAG,anchor:'middle'});
     pages.push(P);tags.push('FUNDO VAZADO')}
   // 3. ELÉTRICA: LED no fundo (mesmo padrão do Botton)
-  if(!isRess){let n=0,LR=null;try{const cp=toC([[[FD.x,FD.y],[FD.x+FD.w,FD.y],[FD.x+FD.w,FD.y+FD.h],[FD.x,FD.y+FD.h]]]);LR=distributeLED(cp,{larg:75,alt:15,gap:80,watts:tAcm.apl.lw||1.2,margem:45,fileiras:70,minDist:45,base:-2});n=((LR&&LR.mods)||[]).length}catch(e){console.error('LED vazado',e)}
+  if(!isRess){let n=0,LR=null;try{LR=vazLedArea(art,tAcm.apl.lw);n=((LR&&LR.mods)||[]).length}catch(e){console.error('LED vazado',e)}
     const W=n*(tAcm.apl.lw||1.2);const P=[];frame(P,ctx,{setor:'ELÉTRICA'});cab(P,'LED DO FUNDO DO ACM VAZADO — COM REATOR',`fundo ${f0(FD.w)} x ${f0(FD.h)} mm • ${n} módulo(s) LED • ${f1(W)} W`);
     // desenho: fundo de acrílico, arte (vazado do ACM) e os módulos na posição
     const RE={x:22,y:42,w:190,h:116};const v=view(FD.x,FD.y,FD.w,FD.h,RE);
@@ -4422,7 +4431,7 @@ function vazPaginas(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.t
     ((LR&&LR.mods)||[]).forEach(m=>{if(m.rect)P.push({t:'polyf',pts:m.rect.map(([x,y])=>[v.X(x),v.Y(y)]),fill:'#fab005',stroke:'#e67700',lw:0.12});else if(m.c)P.push({t:'circle',x:v.X(m.c[0]),y:v.Y(m.c[1]),r:0.8,fill:'#fab005',stroke:'#e67700',lw:0.1})});
     cotaH(P,v.X(FD.x),v.X(FD.x+FD.w),v.Y(FD.y+FD.h)-2.5,null,fmm(FD.w),2.4,MAG);cotaV(P,v.X(FD.x)-2.5,v.Y(FD.y+FD.h),v.Y(FD.y),null,fmm(FD.h),2.4,MAG);
     const reat=typeof ledFontes==='function'?null:null;const fonte=W*1.25<=60?60:W*1.25<=100?100:W*1.25<=150?150:200;
-    const inf=[['MÓDULOS:',`${n} un. • ${(tAcm.apl.lk||3000).toLocaleString('pt-BR')} K • ${String(tAcm.apl.lw||1.2).replace('.',',')} W`],['POTÊNCIA:',`${f1(W)} W (+25% = ${f1(W*1.25)} W)`],['REATOR (FONTE):',`${Math.max(1,Math.ceil(W*1.25/fonte))}x ${fonte} W`],['ONDE:','no fundo de acrílico, atrás do ACM vazado'],['ESPAÇAMENTO:','80 mm entre módulos • 45 mm da borda']];
+    const inf=[['MÓDULOS:',`${n} un. • ${(tAcm.apl.lk||3000).toLocaleString('pt-BR')} K • ${String(tAcm.apl.lw||1.2).replace('.',',')} W`],['POTÊNCIA:',`${f1(W)} W (+25% = ${f1(W*1.25)} W)`],['REATOR (FONTE):',`${Math.max(1,Math.ceil(W*1.25/fonte))}x ${fonte} W`],['ONDE:','no fundo de acrílico, atrás do ACM vazado'],['ESPAÇAMENTO:','seguindo o desenho da arte']];
     let yy=50;P.push({t:'rect',x:218,y:44,w:68,h:inf.length*9+6,r:1.5,fill:'#fff9db',stroke:'#e67700',lw:0.3});inf.forEach(([a,b])=>{P.push({t:'text',x:221,y:yy,s:a,size:2.2,bold:true,color:'#495057'},{t:'text',x:221,y:yy+3.8,s:fit(b,62,2.5),size:2.5,bold:true,color:'#000000'});yy+=9});
     P.push({t:'rect',x:221,y:yy+2,w:4,h:2,fill:'#fab005',stroke:'#e67700',lw:0.12},{t:'text',x:227,y:yy+3.6,s:'módulo de LED',size:2.2,color:'#000000'},{t:'line',x1:221,y1:yy+7,x2:225,y2:yy+7,color:'#adb5bd',w:0.3},{t:'text',x:227,y:yy+7.8,s:'arte (vazado do ACM)',size:2.2,color:'#000000'});
     pages.push(P);tags.push('LED VAZADO')}
@@ -4431,6 +4440,8 @@ function vazLedUI(){const ap=tAcm.apl;if(ap.fc&&ap.fc.modo==='ress'){$('#vazLed'
   $('#vazK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;tAcm.apl.lk=+b.dataset.k;vazUI();tAtualizar()};
   $('#vazW').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;tAcm.apl.lw=+b.dataset.w;vazUI();tAtualizar()}}
 function vazE(){const ap=tAcm.apl||{};if(ap.fc&&ap.fc.modo==='ress')return [6,8,10].includes(+ap.fe)?+ap.fe:6;return +ap.fe===4?4:3}
+function vazLedArea(art,lw){const S=100;const cp=art.map(p=>{const q=p.map(([x,y])=>({X:Math.round(x*S),Y:Math.round(y*S)}));return ClipperLib.Clipper.Orientation(q)?q:q.slice().reverse()});const c=new ClipperLib.Clipper();c.AddPaths(cp,ClipperLib.PolyType.ptSubject,true);const sol=new ClipperLib.Paths();c.Execute(ClipperLib.ClipType.ctUnion,sol,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);const reg=sol.filter(q=>ClipperLib.Clipper.Orientation(q)).map(q=>q.map(o=>[o.X/S,o.Y/S]));
+  return distributeLED(toC(reg),{larg:75,alt:15,gap:80,watts:lw||1.2,margem:45,fileiras:70,minDist:45,base:-2})}
 function vazOff(polys,mm){const S=100,co=new ClipperLib.ClipperOffset(2,0.25*S);co.AddPaths(polys.map(p=>p.map(([x,y])=>({X:Math.round(x*S),Y:Math.round(y*S)}))),ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const sol=new ClipperLib.Paths();co.Execute(sol,mm*S);return sol.map(p=>p.map(q=>[q.X/S,q.Y/S]))}
 OUTRO_H.vaz=v=>{const fc=tAcm.apl.fc||{modo:'acr'};tAcm.apl.fc={modo:fc.modo,nome:v,hex:'#cccccc',outro:true};vazUI();tAtualizar()};
 function vazLista(m){return m!=='ades'?FD_ACR.map(([n,h])=>({n,h})):adesCatalogo().map(c=>({n:c.nome,h:c.hex}))}
@@ -7556,7 +7567,7 @@ function ttArquivos(r){const out=[];if(!r)return out;const base=`OS ${r.ctx.os||
   const fl=vecPDF([{color:'#ff00c0',polys:[r.FP.map(([x,y])=>[x+G.fl.L/2,y+G.fl.L/2])]},{color:'#ff5500',polys:r.furos.map(([x,y])=>ttCirc(x+G.fl.L/2,y+G.fl.L/2,G.ch.bar[2]/2))}],10);
   if(fl)out.push({name:nomeArq(`${base} - FLANGE ${G.fl.forma} ${f0(G.fl.L)}mm chapa ${ttF1(G.fl.esp)}mm - ${nb} un (corte + furos ${G.ch.bar[2]}mm).pdf`),buf:fl.buf});
   if(G.en.q){const e=vecPDF([{color:'#ff00c0',polys:[ttEnrPoly(G)]}],10);if(e)out.push({name:nomeArq(`${base} - ENRIJECEDOR ${f0(G.en.W)}x${f0(G.en.H)} chapa ${ttF1(G.en.esp)}mm - ${G.en.q*nb} un.pdf`),buf:e.buf})}
-  if(G.fech!=='lona'){const b=bbox([G.poly]);const f=vecPDF([{color:'#ff00c0',polys:[G.poly.map(([x,y])=>[x-b.x0,y-b.y0])]}],10);if(f)out.push({name:nomeArq(`${base} - FACE ${TT_FECH[G.fech]} ${f0(b.w)}x${f0(b.h)} - ${G.faces*G.un} un.pdf`),buf:f.buf})}
+  if(G.fech!=='lona'){const b=bbox([G.poly]);const f=vecPDF(G.fech==='acmvaz'?espelhaVec([{color:'#ff00c0',polys:[G.poly.map(([x,y])=>[x-b.x0,y-b.y0])]}]):[{color:'#ff00c0',polys:[G.poly.map(([x,y])=>[x-b.x0,y-b.y0])]}],10);if(f)out.push({name:nomeArq(`${base} - FACE ${TT_FECH[G.fech]} ${f0(b.w)}x${f0(b.h)} - ${G.faces*G.un} un.pdf`),buf:f.buf})}
   return out}
 function ttRender(){try{ttBuild=ttFolhas();const C=setorChips(ttBuild.pages,ttSel,'data-ttpg');ttSel=C.sel;$('#ttPgPick').innerHTML=C.html;$('#ttPrev').innerHTML=C.shown.map(P=>`<div class="pg">${toSVG(P)}</div>`).join('');$('#ttBaixar').hidden=false;
     const G=ttBuild.G;$('#ttMsg').innerHTML=`<div class="msg ok">${TT_MOD[G.mod]} • ${G.tre.length} trecho(s) de contorno${G.tre.some(t=>t.curvo)?' (com curva — calandrar)':''} • ${G.trav.length} travessa(s) • ${ttBuild.cortes.length} tipos de corte</div>`}
