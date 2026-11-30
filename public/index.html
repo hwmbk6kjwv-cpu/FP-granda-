@@ -719,8 +719,8 @@ main img:not(.pg img):not(header img){cursor:zoom-in}
         <div id="aCorSel"></div>
         <label class="chip" style="display:inline-flex;gap:8px;align-items:center;padding:9px 12px;font-size:13px;margin-top:12px"><input type="checkbox" id="aSoltas"> Chapas de ACM vão soltas para instalar no local <span class="note">(senão vão coladas na estrutura)</span></label>
         <label class="f" style="margin-top:14px">Aplicação no ACM</label>
-        <div class="leds" id="aApl"><button data-m=""><b>Nenhuma</b></button><button data-m="adesivo"><b>Adesivo</b><span class="note" style="display:block">vai para a P1</span></button><button data-m="letra"><b>Letra caixa</b><span class="note" style="display:block">fixada na empresa (acabamento)</span></button></div>
-        <div id="aAplBox" hidden>
+        <div class="leds" id="aApl"><button data-m=""><b>Nenhuma</b></button><button data-m="adesivo"><b>Adesivo</b><span class="note" style="display:block">vai para a P1</span></button><button data-m="letra"><b>Letra caixa</b><span class="note" style="display:block">fixada na empresa (acabamento)</span></button><button data-m="vazado"><b>ACM vazado</b><span class="note" style="display:block">recorte da arte + acrílico 3 ou 4 mm atrás com LED</span></button></div>
+        <div id="aAplBox" hidden><div id="vazBox" hidden style="margin-bottom:10px;padding:10px 12px;border:1px solid #fcc2d7;border-radius:10px;background:#fff0f6"><label class="f">Fundo do ACM vazado (acrílico atrás)</label><div class="leds" id="vazModo"><button data-m="acr"><b>Acrílico na cor</b></button><button data-m="ades"><b>Acrílico cristal adesivado</b></button></div><div class="leds" id="vazEsp" style="margin-top:8px"><button data-m="3"><b>3 mm</b></button><button data-m="4"><b>4 mm</b></button></div><div id="vazLed"></div><div id="vazCores" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>
           <label class="btn ghost sm" style="display:inline-flex;align-items:center;margin-top:8px">Enviar PDF da arte<input type="file" id="aAplPdf" accept="application/pdf" hidden></label>
           <div id="aAplInfo" style="margin-top:6px"></div>
           <div class="g2">
@@ -931,7 +931,7 @@ const DEFAULT_TYPES=[
 ];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 const pagesOf0=t=>t.paginas||(t.linhas&&t.linhas.length?[{...PG_BLANK,titulo:t.nome,linhas:t.linhas}]:[]);
 const l3dLuzOn=()=>!!(document.getElementById('l3dLuz')||{}).checked;
 // letra caixa efeito HALO em chapa galvanizada: face cortada fora (TERCEIRIZAÇÃO) + elétrica com os LEDs atrás da face, virados p/ a parede
@@ -3302,7 +3302,7 @@ function shade(hex,k){const[r,g,b]=[parseInt(hex.slice(1,3),16),parseInt(hex.sli
 const escuro=c=>{const[r,g,b]=[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];return r*0.3+g*0.59+b*0.11<110};
 const f1=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const f0=v=>Math.round(v).toLocaleString('pt-BR');
-const fmm=v=>v.toFixed(2).replace('.',',')+' mm';
+const fmm=v=>String(Math.round(v))+' mm';
 const ALINHA={centro:'Centralizadas',fundo:'Faceadas pelo fundo',frente:'Faceadas pela frente'};
 const JUNTAS={linha:'Em linha (continua reto)',cima:'Em cima (empilhada)',baixo:'Embaixo (empilhada)',tras:'Dobra 90° para trás (L)',frente:'Dobra 90° para frente (L)'};
 const tubDesc=(k,parede)=>`Tubo ${k==='20x40'?'Retangular 20 x 40':(PERFIS[k].f===PERFIS[k].p?'Quadrado ':'Retangular ')+k.replace('x',' x ')} - ${parede}mm`;
@@ -3642,7 +3642,7 @@ function buildTesteira(){
      y+=4}
   }
   if(tPint==='toda'){const P=[];frame(P,ctx,{setor:'PINTURA'});folhaPintura(P,M,o);pages.push(P);tags.push('PINTURA')}
-  if(M.acm){acmPaginas(M.acm,o,ctx,pages,tags);acmMontagem(M.acm,M,o,ctx,pages,tags);aplPagina(M,o,ctx,pages,tags);aplPlanif(M,o,ctx,pages,tags)}
+  if(M.acm){acmPaginas(M.acm,o,ctx,pages,tags);acmMontagem(M.acm,M,o,ctx,pages,tags);aplPagina(M,o,ctx,pages,tags);vazPaginas(M,o,ctx,pages,tags);aplPlanif(M,o,ctx,pages,tags)}
   xfPaginas(ctx,'#xfT',pages,tags);
   paginasFinais(pages,tags,ctx,prodTesteira(M,o,ctx));
   if(!FOOT_SKIP){numeraSetores(pages);pages.forEach((P,i)=>footer(P,ctx,i+1,pages.length))}
@@ -3731,7 +3731,7 @@ function renderFaces(){
 }
 function renderFixPick(){try{ancTiposRender()}catch(e){}const b=$('#tFixBox');if(!b)return;
   b.innerHTML=fixacoes.length?fixacoes.map(f=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:8px 11px;font-size:13px"><input type="checkbox" data-fx="${esc(f.id)}"${fixSel.has(f.id)?' checked':''}><span class="sw" style="background:${f.cor||'#ff6633'};width:12px;height:12px;border-radius:3px;display:inline-block"></span>${esc(f.nome)}</label>`).join(''):'<p class="note" style="margin:0">Nenhuma fixação cadastrada ainda. Cadastre em <b>Cadastros › Fixações</b> e ela aparece aqui para escolher.</p>';
-  const l=$('#fixList');if(l)l.innerHTML=fixacoes.length?fixacoes.map(f=>`<button class="type" data-fxe="${esc(f.id)}" style="grid-template-columns:auto 1fr">${f.img?`<img src="${f.img.src}" style="width:44px;height:34px;object-fit:contain;border-radius:5px;background:#fff;border:2px solid ${f.cor||'#ff6633'}">`:`<span style="width:22px;height:22px;border-radius:5px;background:${f.cor||'#ff6633'}"></span>`}<div><b>${esc(f.nome)}</b><div class="d">${esc(FIX_POS[f.pos]||'')} • ${f.qtd||1} por posição • ${f.comp||0} mm, aba ${f.aba||0} mm${f.custo?' • R$ '+String(f.custo.toFixed(2)).replace('.',',')+'/un.':' • sem custo'}${f.desc?' • '+esc(f.desc):''}</div></div></button>`).join(''):'<p class="note">Nenhuma fixação cadastrada.</p>'}
+  const l=$('#fixList');if(l)l.innerHTML=fixacoes.length?fixacoes.map(f=>`<button class="type" data-fxe="${esc(f.id)}" style="grid-template-columns:auto 1fr">${f.img?`<img src="${f.img.src}" style="width:44px;height:34px;object-fit:contain;border-radius:5px;background:#fff;border:2px solid ${f.cor||'#ff6633'}">`:`<span style="width:22px;height:22px;border-radius:5px;background:${f.cor||'#ff6633'}"></span>`}<div><b>${esc(f.nome)}</b><div class="d">${esc(FIX_POS[f.pos]||'')} • ${f.qtd||1} por posição • ${Math.round(f.comp||0)} mm, aba ${f.aba||0} mm${f.custo?' • R$ '+String(f.custo.toFixed(2)).replace('.',',')+'/un.':' • sem custo'}${f.desc?' • '+esc(f.desc):''}</div></div></button>`).join(''):'<p class="note">Nenhuma fixação cadastrada.</p>'}
 function autoCont(f){try{const F=calcFace(f,lerOpcoes());return{nV:F.nb-1,nH:F.rows.length}}catch(e){return{nV:0,nH:0}}}
 function syncAuto(){document.querySelectorAll('#tFaces .fcard').forEach(c=>{const f=tFaces[+c.dataset.i];if(!f)return;const a=autoCont(f);
   ['nV','nH'].forEach(k=>{const inp=c.querySelector(`[data-k=${k}]`);if(inp&&f[k]==null&&f.modo!=='pers'&&document.activeElement!==inp)inp.value=a[k]});['vaosV','vaosH'].forEach(k=>{const r=c.querySelector(`[data-rest=${k}]`);if(r&&f[k])r.value=f1((k==='vaosV'?f.W:f.H)-f[k].reduce((s,v)=>s+v,0))})})}
@@ -3854,7 +3854,7 @@ function renderEditor(){const box=$('#tEd');if(!box)return;
   [0,F.W].forEach(x=>ln(X(x),Y(F.H)-8,X(x),yT-8));[F.H,0].forEach(y=>ln(X(0)-8,Y(y),xL-8,Y(y)));
   if(bx.length>2)bx.forEach(x=>ln(X(x),Y(0)+8,X(x),yB+8));if(by.length>2)by.forEach(y=>ln(X(F.W)+8,Y(y),xR+8,Y(y)));
   svg+='</svg>';
-  const inp=(st,val,attrs)=>`<input class="edim" style="${st}" type="text" inputmode="decimal" value="${val.toFixed(2).replace('.',',')}" ${attrs}>`;
+  const inp=(st,val,attrs)=>`<input class="edim" style="${st}" type="text" inputmode="decimal" value="${String(Math.round(val)).replace('.',',')}" ${attrs}>`;
   let h=inp(P(X(F.W/2),yT),F.W,'data-ed="W"')+inp(P(xL,Y(F.H/2))+';transform:translate(-50%,-50%) rotate(-90deg)',F.H,'data-ed="H"');
   if(bx.length>2)for(let i=0;i+1<bx.length;i++)h+=inp(P(X((bx[i]+bx[i+1])/2),yB),bx[i+1]-bx[i],`data-ed="sv" data-i="${i}"`);
   if(by.length>2)for(let i=0;i+1<by.length;i++)h+=inp(P(xR,Y((by[i]+by[i+1])/2))+';transform:translate(-50%,-50%) rotate(-90deg)',by[i]-by[i+1],`data-ed="sh" data-i="${i}"`);
@@ -4277,7 +4277,7 @@ function faixaArquivo(T,base){if(!T||!T.tiras.length)return null;const {jsPDF}=w
   const doc=new jsPDF({unit:'mm',format:[W,H],orientation:W>H?'l':'p',compress:true});doc.setLineWidth(0.1);doc.setDrawColor(255,0,192);let y=G;
   lst.forEach(t=>{doc.rect(G,y,t.W,t.Ht);y+=t.Ht+G});
   return{name:nomeArq(`${base} - ADESIVO FAIXA P1 (${T.total} tiras, +20mm cada lado).pdf`),buf:doc.output('arraybuffer')}}
-function aplPagina(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||!ap.tipo)return;
+function aplPagina(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||!ap.tipo||ap.tipo==='vazado')return;
   const ades=ap.tipo==='adesivo';const temArte=!!(ap.polys&&ap.polys.length);const FX=ades?faixaTiras(M,o):null;if(!temArte&&!FX)return;
   const F=frenteTesteira(M);const Q=temArte?aplPos(F,ap):null;const k=temArte?Q.w/ap.w0:1;const art=temArte?ap.polys.map(p=>p.map(([x,y])=>[Q.x+x*k,Q.y+y*k])):[];
   const COR=ades?(ap.cor&&ap.cor.hex||'#1c7ed6'):'#c2255c';const CORT=ades?'#1c7ed6':'#c2255c';const P=[];frame(P,ctx,{setor:ades?'P1':'ACABAMENTO'});
@@ -4326,6 +4326,47 @@ function aplPagina(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||!ap.t
 function clipInter(subj,clip){const S=100,toC=ps=>ps.map(p=>p.map(([x,y])=>({X:Math.round(x*S),Y:Math.round(y*S)})));const c=new ClipperLib.Clipper();
   c.AddPaths(toC(subj),ClipperLib.PolyType.ptSubject,true);c.AddPaths(toC([clip]),ClipperLib.PolyType.ptClip,true);const sol=[];
   c.Execute(ClipperLib.ClipType.ctIntersection,sol,ClipperLib.PolyFillType.pftEvenOdd,ClipperLib.PolyFillType.pftNonZero);return sol.map(p=>p.map(q=>[q.X/S,q.Y/S]))}
+// ACM vazado: arte recortada na frente do ACM + fundo de acrílico 5 mm (arte +30 mm) com LED atrás
+function vazGeo(M){const ap=tAcm.apl;const F=frenteTesteira(M);const Q=aplPos(F,ap);const k=Q.w/ap.w0;const art=ap.polys.map(p=>p.map(([x,y])=>[Q.x+x*k,Q.y+y*k]));const d=30;
+  return{F,Q,art,d,FD:{x:Q.x-d,y:Q.y-d,w:Q.w+2*d,h:Q.h+2*d}}}
+function vazPaginas(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.tipo!=='vazado'||!(ap.polys&&ap.polys.length))return;
+  const G=vazGeo(M),F=G.F,Q=G.Q,FD=G.FD,art=G.art,d=G.d;const CORT='#c2255c',MAG='#ff00c0';
+  const cab=(P,tit,sub)=>{P.push({t:'text',x:18,y:31,s:`${o.un}X`,size:7,bold:true,italic:true,color:'#000000'},{t:'text',x:PW/2,y:30,s:tit,size:4.2,bold:true,color:'#000000',anchor:'middle'},{t:'text',x:PW/2,y:35,s:fit(sub,260,2.5),size:2.5,color:'#555555',anchor:'middle'})};
+  const view=(x0,y0,W,H,R)=>{const s=Math.min(R.w/W,R.h/H);const ox=R.x+(R.w-W*s)/2,oy=R.y+(R.h-H*s)/2;return{s,X:x=>ox+(x-x0)*s,Y:y=>oy+(y0+H-y)*s}};
+  const R={x:34,y:46,w:236,h:56};
+  // 1. ROUTER: ACM da frente com o contorno da arte cortado (vazado)
+  {const P=[];frame(P,ctx,{setor:'ROUTER'});cab(P,'ACM VAZADO — CORTE DA ARTE NA FRENTE (ACM '+tAcm.esp+' MM)',`${ap.nome||'arte'} • ${f0(Q.w)} x ${f0(Q.h)} mm • ${ACM_INST[tAcm.inst].toUpperCase()}`);
+    const v=view(0,0,F.W,F.H,R);P.push({t:'rect',x:v.X(0),y:v.Y(F.H),w:F.W*v.s,h:F.H*v.s,fill:'#ffffff',stroke:'#212529',lw:0.3});
+    art.forEach(p=>P.push({t:'polyf',pts:p.map(([x,y])=>[v.X(x),v.Y(y)]),fill:'none',stroke:MAG,lw:0.25}));
+    cotaH(P,v.X(Q.x),v.X(Q.x+Q.w),v.Y(Q.y+Q.h)-2.5,null,fmm(Q.w),2.4,CORT);cotaV(P,v.X(Q.x+Q.w)+2.5,v.Y(Q.y+Q.h),v.Y(Q.y),null,fmm(Q.h),2.4,CORT);
+    P.push({t:'text',x:PW/2,y:112,s:'CORTAR O ACM PELO CONTORNO DA ARTE (MIOLO VAZIO). O FUNDO DE ACRÍLICO FICA ATRÁS (PRÓXIMA FOLHA).',size:2.6,bold:true,color:CORT,anchor:'middle'});
+    pages.push(P);tags.push('ACM VAZADO')}
+  // 2. ROUTER: fundo de acrílico 5 mm, arte +30 mm cada lado, dupla face
+  {const P=[];frame(P,ctx,{setor:'ROUTER'});cab(P,`FUNDO DO ACM VAZADO — ${vazDesc()} ${vazE()} MM (ARTE +${d} MM CADA LADO)`,`${ap.nome||'arte'} • fundo ${f0(FD.w)} x ${f0(FD.h)} mm • DUPLA FACE atrás do ACM`);
+    const v=view(FD.x,FD.y,FD.w,FD.h,R);P.push({t:'rect',x:v.X(FD.x),y:v.Y(FD.y+FD.h),w:FD.w*v.s,h:FD.h*v.s,fill:'#f1f3f5',stroke:MAG,lw:0.3});
+    art.forEach(p=>P.push({t:'polyf',pts:p.map(([x,y])=>[v.X(x),v.Y(y)]),fill:'none',stroke:CORT,lw:0.2}));
+    cotaH(P,v.X(FD.x),v.X(FD.x+FD.w),v.Y(FD.y+FD.h)-2.5,null,fmm(FD.w),2.4,MAG);cotaV(P,v.X(FD.x+FD.w)+2.5,v.Y(FD.y+FD.h),v.Y(FD.y),null,fmm(FD.h),2.4,MAG);
+    P.push({t:'text',x:PW/2,y:112,s:`CORTAR O ACRÍLICO ${vazE()} MM NESSA MEDIDA. COLAR ATRÁS DO ACM COM DUPLA FACE. LED FICA NESTE FUNDO.`,size:2.6,bold:true,color:MAG,anchor:'middle'});
+    pages.push(P);tags.push('FUNDO VAZADO')}
+  // 3. ELÉTRICA: LED no fundo (mesmo padrão do Botton)
+  {let n=0;try{const cp=toC([[[FD.x,FD.y],[FD.x+FD.w,FD.y],[FD.x+FD.w,FD.y+FD.h],[FD.x,FD.y+FD.h]]]);const LR=distributeLED(cp,{larg:75,alt:15,gap:80,watts:tAcm.apl.lw||1.2,margem:45,fileiras:70,minDist:45,base:-2});n=((LR&&LR.mods)||[]).length}catch(e){console.error('LED vazado',e)}
+    const P=[];frame(P,ctx,{setor:'ELÉTRICA'});cab(P,'LED DO FUNDO DO ACM VAZADO — COM REATOR',`fundo ${f0(FD.w)} x ${f0(FD.h)} mm • ${n} módulo(s) LED`);
+    P.push({t:'text',x:PW/2,y:60,s:`${n} MÓDULO(S) LED ${(tAcm.apl.lk||3000).toLocaleString('pt-BR')} K ${String(tAcm.apl.lw||1.2).replace('.',',')} W NO FUNDO DE ACRÍLICO (DISTRIBUIÇÃO AUTOMÁTICA). VER ARQUIVO DO LED NA ELÉTRICA.`,size:2.8,bold:true,color:'#000000',anchor:'middle'});
+    pages.push(P);tags.push('LED VAZADO')}
+}
+function vazLedUI(){const ap=tAcm.apl;$('#vazLed').innerHTML=`<label class="f" style="margin-top:8px">Temperatura do LED</label><div class="leds" id="vazK">${LED_ALL.map(k=>`<button data-k="${k}" class="${k===ap.lk?'sel':''}"><b>${k.toLocaleString('pt-BR')} K</b></button>`).join('')}</div><label class="f" style="margin-top:8px">Potência do módulo</label><div class="leds" id="vazW">${[0.72,1.2].map(w=>`<button data-w="${w}" class="${Math.abs(w-ap.lw)<1e-6?'sel':''}"><b>${String(w).replace('.',',')} W</b></button>`).join('')}</div>`;
+  $('#vazK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;tAcm.apl.lk=+b.dataset.k;vazUI();tAtualizar()};
+  $('#vazW').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;tAcm.apl.lw=+b.dataset.w;vazUI();tAtualizar()}}
+function vazE(){return +(tAcm.apl&&tAcm.apl.fe)===4?4:3}
+function vazLista(m){return m==='acr'?FD_ACR.map(([n,h])=>({n,h})):adesCatalogo().map(c=>({n:c.nome,h:c.hex}))}
+function vazDesc(){const fc=(tAcm.apl&&tAcm.apl.fc)||{modo:'acr',nome:'PRETO'};return fc.modo==='acr'?`ACRÍLICO NA COR ${fc.nome}`:`ACRÍLICO CRISTAL ADESIVADO ${fc.nome}`}
+function vazUI(){const b=$('#vazBox');if(!b)return;const ap=tAcm.apl;b.hidden=ap.tipo!=='vazado';if(b.hidden)return;
+  if(!ap.fc){const l=vazLista('acr')[0];ap.fc={modo:'acr',nome:l.n,hex:l.h}}const fc=ap.fc;
+  $('#vazModo').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x.dataset.m===fc.modo));
+  $('#vazCores').innerHTML=vazLista(fc.modo).map((c,i)=>`<button class="chip${c.n===fc.nome?' on':''}" data-vi="${i}" style="display:inline-flex;gap:6px;align-items:center;padding:7px 10px;font-size:12px"><span style="width:14px;height:14px;border-radius:3px;background:${c.h};border:1px solid #0002;display:inline-block"></span>${esc(c.n)}</button>`).join('');
+  if(!ap.fe)ap.fe=3;if(!ap.lk)ap.lk=3000;if(!ap.lw)ap.lw=1.2;vazLedUI();$('#vazEsp').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',+x.dataset.m===+ap.fe));$('#vazEsp').onclick=e=>{const x=e.target.closest('[data-m]');if(!x)return;tAcm.apl.fe=+x.dataset.m;vazUI();tAtualizar()};
+  $('#vazModo').onclick=e=>{const x=e.target.closest('[data-m]');if(!x)return;const l=vazLista(x.dataset.m)[0];tAcm.apl.fc={modo:x.dataset.m,nome:l.n,hex:l.h};vazUI();tAtualizar()};
+  $('#vazCores').onclick=e=>{const x=e.target.closest('[data-vi]');if(!x)return;const c=vazLista(tAcm.apl.fc.modo)[+x.dataset.vi];tAcm.apl.fc={modo:tAcm.apl.fc.modo,nome:c.n,hex:c.h};vazUI();tAtualizar()}}
 function aplPlanif(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.tipo!=='adesivo'||!M.acm||!M.acm.tipos)return;
   const temArte=!!(ap.polys&&ap.polys.length);const FX=faixaTiras(M,o);if(!temArte&&!FX)return;
   const F=frenteTesteira(M);const fIdx={};F.faces.forEach(f=>fIdx[f.i+1]=f);const env=tAcm.inst!=='rente';
@@ -4365,7 +4406,7 @@ async function aplCarrega(file){try{const buf=await file.arrayBuffer();const r=a
     const ap=tAcm.apl;ap.polys=ps;ap.w0=b.w;ap.h0=b.h;ap.nome=file.name;if(!ap.larg)ap.larg=Math.round(b.w);acmAplUI();tAtualizar()}
   catch(e){$('#aAplInfo').innerHTML=`<div class="msg err">Não consegui ler o PDF (${esc(e.message)}).</div>`}}
 function acmAplUI(){if($('#aSoltas'))$('#aSoltas').checked=!!tAcm.soltas;if(!$('#aApl'))return;if(!tAcm.apl)tAcm.apl=aplDef();const ap=tAcm.apl;aplMigra(ap);
-  document.querySelectorAll('#aApl button').forEach(b=>b.classList.toggle('sel',b.dataset.m===(ap.tipo||'')));$('#aAplBox').hidden=!ap.tipo;
+  document.querySelectorAll('#aApl button').forEach(b=>b.classList.toggle('sel',b.dataset.m===(ap.tipo||'')));$('#aAplBox').hidden=!ap.tipo;vazUI();
   $('#aAplInfo').innerHTML=ap.polys?`<div class="msg ok">${esc(ap.nome)} — arte de ${f0(ap.w0)} x ${f0(ap.h0)} mm no PDF</div>`:'<p class="note" style="margin:0">Envie o PDF da arte (em vetor).</p>';
   $('#aAplW').value=ap.larg||'';$('#aAplHm').value=ap.hm;$('#aAplHv').value=ap.hv||'';$('#aAplVm').value=ap.vm;$('#aAplVv').value=ap.vv||'';
   $('#aAplHv').disabled=ap.hm==='centro';$('#aAplVv').disabled=ap.vm==='centro';
@@ -5055,6 +5096,7 @@ function matTesteira(M,o){const N=[];const lista=M.lista||[];
   pl.forEach(g=>{let n=0;g.grupos.forEach(gr=>{n+=gr.bar.emenda?gr.n*Math.ceil(gr.bar.used/(o.barra||6000)):gr.n});N.push(needMetalon(g.perfil,g.parede,n,'estrutura'))});
   const nc=M.comp.reduce((s,c)=>s+(c.F.nCant||0),0)*o.un;if(nc)N.push({k:'cant|ajr003',desc:'Cantoneira interna AJR 003',q:nc,un:'un',uso:'travamento',busca:{must:['AJR']}});
   if(typeof tPint!=='undefined'&&tPint==='toda'){let a=0;M.comp.forEach(c=>c.F.mem.forEach(m=>{const d=String(m.perfil||'').match(/(\d+)\s*x\s*(\d+)/i);if(d)a+=2*((+d[1])+(+d[2]))*(m.len+(m.ext||0))}));N.push(...needsTinta(a/1e6*o.un,'estrutura'))}
+  if(M.acm&&tAcm.on&&tAcm.apl&&tAcm.apl.tipo==='vazado'&&tAcm.apl.polys&&tAcm.apl.polys.length){const G=vazGeo(M);N.push({k:'vaz|acr',desc:`${vazDesc()} ${vazE()} MM (fundo do ACM vazado)`,q:1,un:'un',m2:G.FD.w*G.FD.h/1e6*o.un*1.15,uso:`fundo ${f0(G.FD.w)} x ${f0(G.FD.h)} mm, dupla face`,busca:{must:['ACRILICO',[`0${vazE()}MM`,` ${vazE()}MM`]],want:[tAcm.apl.fc&&tAcm.apl.fc.modo==='acr'?tAcm.apl.fc.nome:'CRISTAL']}})}
   if(M.acm){const A=M.acm,E=A.esc;const c=tAcm.cor||{};const cw=String(c.nome||'').split(/\s+/).filter(w=>w.length>2);
     N.push({k:`acm|${A.t}|${E.SW}|${c.marca||''}|${c.nome||''}`,desc:`ACM ${A.t} mm ${c.nome||''} ${E.SW} x 5000`,q:E.n,un:'un',uso:'chapas de ACM',busca:{must:['ACM',[`${E.SW}X5000`,`${E.SW} X 5000`],[`0${A.t}MM`,` ${A.t}MM`,`X ${A.t}MM`]],want:[...cw,c.marca||'']}});
     const fm=A.fitaTot||0;if(fm>0){const cv=A.fitaTipo==='cv150';N.push({k:`fita|${A.fitaTipo}`,desc:`Fita dupla face ${cv?'VHB CV150':'VHB 4910'} 15 mm — rolo 33 m`,q:Math.ceil(fm/33),un:'un',uso:`${f1(fm)} m de fita`,busca:{must:['VHB','15MM',cv?'CV150':'4910']}})}
@@ -6970,9 +7012,9 @@ function plFolhas(){const ctx=plCtx();const pages=[],tags=[];const un=plUnTotal(
       if(g.TG)P.push({t:'pathfill',polys:g.TG.polys.map(pp=>pp.map(([x,y])=>[D.X(x),D.Y(y)])),fill:plTxtHex()});desArte(P,D,g);
       P.push({t:'text',x:cell.x+cell.w/2,y:D.Y(0)+4.5,s:fit(`PLACA ${String(g.n).padStart(2,'0')} — ${g.q} UN.`,cell.w,2.4),size:2.4,bold:true,color:'#000000',anchor:'middle'})});
     P.push({t:'text',x:bx.x+bx.w/2,y:bx.y-2,s:`PLACAS ${lote[0].n} A ${lote[lote.length-1].n} DE ${VX.length} • TOTAL ${un} UN.`,size:2.6,bold:true,color:'#c2255c',anchor:'middle'},
-      {t:'text',x:bx.x+bx.w/2,y:bx.y+bx.h+7,s:plSrc==='arq'?`ARTE DE CADA PLACA NO TAMANHO INFORMADO • PLACA ${f0(L)} x ${f0(A)} MM`:`TEXTO: ${plFontNome(plFontKey).toUpperCase()} • LETRA MAIÚSCULA ${String(VG[0].TG.cap.toFixed(1)).replace('.',',')} MM • PLACA ${f0(L)} x ${f0(A)} MM`,size:2.4,bold:true,color:'#495057',anchor:'middle'})};
+      {t:'text',x:bx.x+bx.w/2,y:bx.y+bx.h+7,s:plSrc==='arq'?`ARTE DE CADA PLACA NO TAMANHO INFORMADO • PLACA ${f0(L)} x ${f0(A)} MM`:`TEXTO: ${plFontNome(plFontKey).toUpperCase()} • LETRA MAIÚSCULA ${String(Math.round(VG[0].TG.cap)).replace('.',',')} MM • PLACA ${f0(L)} x ${f0(A)} MM`,size:2.4,bold:true,color:'#495057',anchor:'middle'})};
   const arteBox=(P,bx,lote)=>{if(lote){arteGrid(P,bx,lote);return}if(TG){const D=desenho(P,bx,[[0,0],[L,0],[L,A],[0,A]],[],fundoCor,true);P.push({t:'pathfill',polys:TG.polys.map(pp=>pp.map(([x,y])=>[D.X(x),D.Y(y)])),fill:plTxtHex()});
-      P.push({t:'text',x:bx.x+bx.w/2,y:bx.y+bx.h+7,s:`TEXTO: ${plFontNome(plFontKey).toUpperCase()} • LETRA MAIÚSCULA ${String(TG.cap.toFixed(1)).replace('.',',')} MM`,size:2.4,bold:true,color:'#495057',anchor:'middle'});return}
+      P.push({t:'text',x:bx.x+bx.w/2,y:bx.y+bx.h+7,s:`TEXTO: ${plFontNome(plFontKey).toUpperCase()} • LETRA MAIÚSCULA ${String(Math.round(TG.cap)).replace('.',',')} MM`,size:2.4,bold:true,color:'#495057',anchor:'middle'});return}
     if(VA[0]&&VA[0].IMG){const D=desenho(P,bx,[[0,0],[L,0],[L,A],[0,A]],[],fundoCor,true);desArte(P,D,VA[0]);P.push({t:'text',x:bx.x+bx.w/2,y:bx.y+bx.h+7,s:`ARTE: ${f1(VA[0].TAM[0])} x ${f1(VA[0].TAM[1])} MM — ${VA[0].dx||VA[0].dy?`DESLOCADA ${f1(VA[0].dx)} MM NA HORIZONTAL E ${f1(VA[0].dy)} MM NA VERTICAL DO CENTRO`:'CENTRALIZADA NA PLACA'}`,size:2.4,bold:true,color:'#495057',anchor:'middle'})}else desenho(P,bx,[[0,0],[L,0],[L,A],[0,A]],[],fundoCor,true)};
   const ft=plFrente.tipo;
   if(ft==='uv')LOTES.forEach(lote=>{const P=[];frame(P,ctx,{setor:'TERCEIRIZAÇÃO'});P.push({t:'text',x:18,y:31,s:`${un}X`,size:7,bold:true,italic:true,color:'#000000'},{t:'text',x:PW/2,y:30,s:'IMPRESSÃO UV — TERCEIRIZADA',size:4.4,bold:true,color:'#000000',anchor:'middle'},{t:'text',x:PW/2,y:35.5,s:'NÃO FAZEMOS NA EMPRESA: MANDAR A PLACA (JÁ CORTADA / PINTADA) + ARQUIVO DA ARTE PARA O FORNECEDOR',size:2.6,bold:true,color:'#e8590c',anchor:'middle'});
@@ -7166,7 +7208,7 @@ async function plTxtPrev(){try{plArtePrev()}catch(e){console.error(e)}const box=
   let h=`<div class="row" style="gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap">${sw('2d','2D — arraste o texto')}${sw('3d','3D — gire com o dedo')}${plVista==='3d'?'<button type="button" class="chip" data-pl3frente style="padding:6px 11px;font-size:12px">Ver de frente</button>':''}<span class="note" style="margin-left:auto">Placa ${plVarSel+1} • ${f0(L)} x ${f0(A)} mm</span></div>`;
   if(plVista==='3d')h+=`<div id="pl3Host" style="width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden"></div>`;
   else{const S=plSvgPlaca(L,A,TG,620,340,'plEdSvg');h+=S.html;pl2s=S.s}
-  h+=TG?`<div class="note" style="margin:4px 0 0">${TG.linhas} linha(s) • letra maiúscula com <b>${String(TG.cap.toFixed(1)).replace('.',',')} mm</b> • bloco ${f0(TG.w)} x ${f0(TG.h)} mm${TG.fora?' • <b style="color:#c92a2a">passa da placa — mova ou diminua a letra</b>':''}</div>`:'<div class="note" style="margin:4px 0 0">Digite o texto desta placa ao lado.</div>';
+  h+=TG?`<div class="note" style="margin:4px 0 0">${TG.linhas} linha(s) • letra maiúscula com <b>${String(Math.round(TG.cap)).replace('.',',')} mm</b> • bloco ${f0(TG.w)} x ${f0(TG.h)} mm${TG.fora?' • <b style="color:#c92a2a">passa da placa — mova ou diminua a letra</b>':''}</div>`:'<div class="note" style="margin:4px 0 0">Digite o texto desta placa ao lado.</div>';
   if(VG.length>1)h+=`<label class="f" style="margin-top:12px">Todas as placas (${VG.length} • ${plUnTotal()} un.) — toque para editar</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px">${VG.map(x=>`<div data-plvs="${plVar.indexOf(x.v)}" style="cursor:pointer;padding:3px;border-radius:8px;border:2px solid ${x.v===v?'#c2255c':'transparent'}">${plSvgPlaca(L,A,x.TG,130,80).html}<div class="note" style="margin:2px 0 0;text-align:center;font-size:11px">${x.n}. ${x.q} un.${x.TG&&x.TG.fora?' ⚠️':''}</div></div>`).join('')}</div>`;
   box.innerHTML=h;if(plVista==='3d')pl3D($('#pl3Host'),L,A,TG)}
 function plShapes(polys){const ar=p=>{let t=0;for(let i=0,n=p.length;i<n;i++){const a=p[i],b=p[(i+1)%n];t+=a[0]*b[1]-b[0]*a[1]}return t/2};
@@ -7898,7 +7940,7 @@ function td3Monta(manterCam){const info=$('#td3Info');let G;try{G=tdGeo()}catch(
 /* ---------- COTAS: manda um vetor (PDF) e sai uma folha cotada (padrão ou detalhada) ---------- */
 let CTO=null;function ctv(id){if(CTO&&id in CTO)return CTO[id];const e=$('#'+id);return e?e.value:''}
 let ctSetSel=[];let ctSrc=null,ctBuild=null,ctModo='padrao',ct3=null,ctBytes=null,ctNome='',ctArqs=[];
-const ctFmt=v=>{const r=Math.round(v*10)/10;return (Number.isInteger(r)?String(r):r.toFixed(1).replace('.',',')).replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
+const ctFmt=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 function ctArea(q){let A=0;for(let i=0;i<q.length;i++){const[a,b]=q[i],[c,d]=q[(i+1)%q.length];A+=a*d-c*b}return A/2}
 function ctDentro(pt,q){let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[xi,yi]=q[i],[xj,yj]=q[j];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c}
 // analisa o desenho: contornos, profundidade (peça / furo / ilha) e grupos (textos = vários contornos pequenos juntos)
@@ -7955,7 +7997,7 @@ function ctFolhas1(det){if(!ctSrc||!ctSrc.polys.length)throw new Error('Envie o 
    A.P.forEach(p=>P.push({t:'path',pts:p.concat([p[0]]).map(([x,y])=>[X(x),Y(y)]),color:pintou?'#495057':'#000000',w:pintou?0.1:0.25}))}
   // cotas gerais
   const cor='#1971c2';cotaH(P,X(A.B.x0),X(A.B.x1),oy-6,oy-0.5,ctFmt(A.B.w),3.2,cor);cotaV(P,ox-7,Y(A.B.y1),Y(A.B.y0),ox-0.5,ctFmt(A.B.h),3.2,cor);
-  P.push({t:'text',x:ax0+aw/2,y:ay0+ah+(temTab?11.5:5),s:`Escala 1:${ctFmt(1/s)} — medidas em mm${lr>0?'':' (tamanho real do arquivo)'}${A.pecas>1?` • ${A.pecas} peças`:''}`,size:2.3,color:'#868e96',anchor:'middle'});
+  P.push({t:'text',x:ax0+aw/2,y:ay0+ah+(temTab?11.5:5),s:`Escala 1:${(Math.round(1/s*10)/10).toString().replace('.',',')} — medidas em mm${lr>0?'':' (tamanho real do arquivo)'}${A.pecas>1?` • ${A.pecas} peças`:''}`,size:2.3,color:'#868e96',anchor:'middle'});
   if(temTab){// medidas na própria imagem: tamanho ao lado de cada detalhe + correntes de posição (X embaixo, Y à direita)
     const junta=(arr,tol)=>{const a=arr.slice().sort((p,q)=>p-q);const out=[];a.forEach(v=>{if(!out.length||v-out[out.length-1]>tol)out.push(v)});return out};const cr='#c2255c',fs=2.4;
     G.forEach(g=>{const x=X(g.b.x1)+1,y=Y((g.b.y0+g.b.y1)/2)+0.9;const txt=g.tipo==='FURO'?g.med:g.tipo==='TEXTO / GRUPO'?'texto '+g.med:g.med;
