@@ -3427,8 +3427,8 @@ function layoutFaces(faces,o){const p=PERFIS[o.perfil].p;const out=[];
       else if(j==='baixo')O3=ad(O3,rf.u3,-H);
       else if(j==='tras'){O3=ad(ad(O3,rf.d3,rf.W),rf.n3,rf.D);d3=rf.n3.slice();n3=ng(rf.d3)}
       else if(j==='lesq'){O3=ad(O3,rf.n3,rf.D);d3=rf.n3.slice();n3=rf.d3.slice()}
-      else if(j==='lcima'){O3=ad(ad(O3,rf.u3,rf.H),rf.n3,rf.D);u3=rf.n3.slice();n3=ng(rf.u3)}
-      else if(j==='lbaixo'){O3=ad(O3,rf.n3,rf.D);u3=rf.n3.slice();n3=rf.u3.slice()}
+      else if(j==='lcima'){O3=ad(ad(O3,rf.u3,rf.H),rf.n3,rf.D-p);u3=rf.n3.slice();n3=ng(rf.u3)}
+      else if(j==='lbaixo'){O3=ad(O3,rf.n3,rf.D-p);u3=rf.n3.slice();n3=rf.u3.slice()}
       else if(j==='frente'){O3=ad(O3,rf.d3,rf.W);d3=ng(rf.n3);n3=ng(rf.d3)}
       else O3=ad(O3,rf.d3,rf.W)}
     const D=(i>0&&f.junta==='fundo')?p:f.prof>p+20?f.prof:p;const hz=Math.abs(u3[1])<0.5;
@@ -8603,7 +8603,7 @@ async function itemSalvar(tipo){const msg=t=>{const m=$('#pbMsg');if(m)m.innerHT
     
     msg('Salvando…');const C=capturaEstado(tipo);C.estado.refImg=refImg;C.estado.fpObsPg=fpObsPg;C.estado.fpBrancas=fpBrancas;C.estado.volEd=volEd;C.estado.arqExcl=arqExcl;C.estado.matQtd=matQtd;C.estado.matExcl=matExcl;C.estado.matAdd=matAdd;C.estado.inst=capInputs(['#instBox']);C.estado.instImg=instImg;C.estado.instImg2=instImg2;C.estado.instLocal=instLocal;C.estado.ancImg=ancImg;
     let it=itemAtual&&itemAtual.tipo===tipo?pedAtual.itens.find(i=>i.id===itemAtual.id):null;const velho=it?{e:it.estadoId,f:it.fonteId}:null;
-    const estadoId=await guardaJSON(C.estado);const fonteId=C.fonte?(it&&it.fonteNome===C.fonte.nome&&it.fonteTam===C.fonte.b64.length?it.fonteId:await guardaJSON(C.fonte.b64.length>3.5e6?{nome:C.fonte.nome,grande:await guardaGrande(unb64(C.fonte.b64))}:C.fonte)):null;
+    const estadoId=await guardaJSON(C.estado);const fonteId=C.fonte?(it&&it.fonteNome===C.fonte.nome&&it.fonteTam===C.fonte.b64.length?it.fonteId:await guardaJSON(C.fonte.b64.length>3.5e6?(/^[A-Za-z0-9+/=]+$/.test(C.fonte.b64.slice(0,2000))&&!/^[\[{]/.test(C.fonte.b64)?{nome:C.fonte.nome,grande:await guardaGrande(unb64(C.fonte.b64))}:{nome:C.fonte.nome,txt:true,grande:await guardaGrande(new TextEncoder().encode(C.fonte.b64))}):C.fonte)):null;
     const reg={id:it?it.id:(itemAtual&&itemAtual.id)||'i'+Date.now().toString(36),n,tipo,...(typeof confUlt!=='undefined'&&confUlt?{conf:confUlt}:it&&it.conf?{conf:it.conf}:{}),desc:C.desc,resumo:C.resumo,estadoId,fonteId,fonteNome:C.fonte?C.fonte.nome:'',fonteTam:C.fonte?C.fonte.b64.length:0,atualizado:Date.now(),...(C.lens?{bobsLens:C.lens}:{}),venda:vendaNum(($('#itemVenda')||{}).value),custo:(typeof matUlt!=='undefined'&&matUlt&&matUlt.length)?Math.round(matUlt.reduce((a,r)=>a+(+r.tot||0),0)*100)/100:(it&&it.custo!=null?it.custo:null)};
     pedAtual.itens=(pedAtual.itens||[]).filter(i=>i.id!==reg.id).concat([reg]);await pedSalvar(pedAtual);
     if(velho){if(velho.e!==estadoId)apagaJSON(velho.e);if(velho.f&&velho.f!==fonteId)apagaJSON(velho.f)}
@@ -8613,7 +8613,7 @@ async function itemSalvar(tipo){const msg=t=>{const m=$('#pbMsg');if(m)m.innerHT
 // abre um item: restaura tudo; se "mostrar", vai para a aba dele e gera
 const DESC_IN={letra:'#descItem',testeira:'#tDesc',estrutura:'#dDesc',modelo3d:'#mDesc',bobs:'#bDesc',bobscomp:'#bcDesc',bobscant:'#bkDesc',bobstela:'#btDesc',branco:'#brDesc',adesivo:'#adDesc',placa:'#plDesc',totem:'#ttDesc',toldo:'#tdDesc',cotas:'#ctDesc'};
 async function itemAbrir(it,mostrar){if(typeof itemVolta!=='undefined'&&itemVolta){if(mostrar){if(!itemVolta._abrindo){itemVolta=null;try{voltaItemRender()}catch(e){}}}else itemVolta.recarregar=true}const r=await itemAbrir0(it,mostrar);try{const el=it.desc&&$(DESC_IN[it.tipo]);if(el)el.value=it.desc}catch(e){}return r}
-async function itemAbrir0(it,mostrar){const E=await lerJSON(it.estadoId);if(!E)throw new Error('estado do item não encontrado');const F=it.fonteId?await lerJSON(it.fonteId):null;if(F&&F.grande&&!F.b64)F.b64=b64(await lerGrande(F.grande));
+async function itemAbrir0(it,mostrar){const E=await lerJSON(it.estadoId);if(!E)throw new Error('estado do item não encontrado');const F=it.fonteId?await lerJSON(it.fonteId):null;if(F&&F.grande&&!F.b64){const u=await lerGrande(F.grande);F.b64=F.txt?new TextDecoder().decode(u):b64(u)}
   itemAtual={id:it.id,tipo:it.tipo,n:it.n};if(typeof compCotas!=='undefined'){compExcl=Array.isArray(E.excl)?E.excl:[];compCotas=Array.isArray(E.cotas)?E.cotas:[];for(const c of compCotas)await ctParse(c);ctListaRender()}$('#item').value=it.n;if(it.tipo==='letra')limpaTipo('letra');refImg=E.refImg||null;matUlt=null;$('#itemVenda').value=it.venda?vendaFmt(it.venda):'';fpObsPg={...(E.fpObsPg||{})};fpBrancas=JSON.parse(JSON.stringify(E.fpBrancas||[]));volEd=E.volEd&&E.volEd.exp?JSON.parse(JSON.stringify(E.volEd)):volEdNovo();arqExcl=(E.arqExcl||[]).slice();matQtd={...(E.matQtd||{})};matExcl={...(E.matExcl||{})};matAdd=(E.matAdd||[]).map(x=>({...x}));refRender();instReset();if(E.inst){if(E.inst.iAncT&&ANC_ANTIGO[E.inst.iAncT])E.inst.iAncT=ANC_ANTIGO[E.inst.iAncT];if(!E.inst.iUnid){['iHv','iVv','iPw','iPh'].forEach(k=>{if(E.inst[k])E.inst[k]=String(Math.round(numBR(E.inst[k])*10))});E.inst.iUnid='mm'}putInputs(E.inst);if($('#iAncTipo')){$('#iAncTipo').dataset.v=E.inst.iAncTipo||'';ancTiposRender()}}instImg=E.instImg||null;instImg2=E.instImg2||null;instLocal=E.instLocal||null;ancImg=E.ancImg||null;instRender();
   if(E.cor){selEsc=E.cor.selEsc||selEsc;renderEsc();putInputs(E.cor.inputs);escAberta=!!($('#pCode').value.trim()||(selEsc==='CMYK'||selEsc==='RGB')&&$('#pCor').value.trim());escVis();if(escAberta&&typeof renderGrid==='function')renderGrid()}
   if(it.tipo==='testeira'||it.tipo==='estrutura')xfPut('#xfT',E.xf||[]);if(it.tipo==='modelo3d')xfPut('#xfM',E.xf||[]);
