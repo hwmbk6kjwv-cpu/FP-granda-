@@ -73,8 +73,9 @@ input,select{min-height:44px;border:1.5px solid var(--ln);border-radius:10px;bac
 <style>
 .top{background:#fff;color:var(--ink);border-top:6px solid var(--blu);border-bottom:1px solid var(--ln)}
 .top h1{color:var(--blu)}.top p{color:var(--mut)}.kpi b{color:var(--blu)}.kv b{color:var(--pink)}.kh{color:inherit;text-decoration:none}.kh b{color:#0a7a3d}.kh span{text-decoration:underline}
-.brand{display:flex;align-items:center;gap:18px}.logo{height:clamp(64px,10vw,92px);width:auto;display:block;padding-right:18px;border-right:2px solid var(--ln)}
-@media(max-width:520px){.brand{flex-direction:column;align-items:flex-start}.logo{border:0;padding:0}}
+.brand{display:flex;align-items:center;gap:22px;flex-wrap:wrap}.logos{display:flex;align-items:center;gap:16px;padding-right:22px;border-right:2px solid var(--ln)}
+.lg1{height:clamp(40px,6vw,58px);width:auto;display:block}.lg2{height:clamp(56px,8.5vw,82px);width:auto;display:block;padding-left:16px;border-left:2px solid var(--ln)}
+@media(max-width:620px){.brand{flex-direction:column;align-items:flex-start;gap:14px}.logos{border:0;padding:0}}
 .wm{font:800 28px/1 Archivo,sans-serif;letter-spacing:.02em;background:#fff;color:var(--blu);padding:10px 14px;border-radius:10px}.wm i{font-style:normal;color:var(--pink)}
 .top .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
 .top h1{font-size:clamp(32px,6vw,48px);font-weight:800}
@@ -88,7 +89,7 @@ input,select{min-height:44px;border:1.5px solid var(--ln);border-radius:10px;bac
 .kpi b{display:block;font:800 clamp(28px,5vw,40px)/1 Archivo,sans-serif}.kpi span{font-size:13px}
 </style>
 <header class="band top"><div class="wrap">
-  <div class="brand"><img class="logo" src="setor.svg" alt="Setor de Cortes Granda"><div><h1>Retalhos de chapa</h1><p>ACM, acrílico e PVC disponíveis no estoque</p></div></div>
+  <div class="brand"><div class="logos"><img class="lg1" src="logo.png" alt="Granda Comunicação Visual"><img class="lg2" src="setor.svg" alt="Setor de Cortes Granda"></div><div><h1>Retalhos de chapa</h1><p>ACM, acrílico e PVC disponíveis no estoque</p></div></div>
   <div class="kpis"><div class="kpi"><b id="kN">–</b><span>retalhos disponíveis</span></div><div class="kpi"><b id="kA">–</b><span>m² disponíveis</span></div><div class="kpi kv"><b id="kV">–</b><span>valor em retalhos</span></div><a class="kpi kh" href="#historico"><b id="kM">–</b><span id="kMl">economizado no mês</span></a></div>
 </div>
   <div class="wrap scanw"><button type="button" class="scan" id="bScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg><span>Dar baixa por QR Code<small>Abre a câmera para ler a etiqueta</small></span></button>
@@ -152,12 +153,12 @@ input,select{min-height:44px;border:1.5px solid var(--ln);border-radius:10px;bac
 .mo summary::-webkit-details-marker{display:none}
 .mo .ml{font-weight:600}.mo .bar{height:12px;background:var(--card);border-radius:6px;overflow:hidden}.mo .bar i{display:block;height:100%;background:#0a7a3d;border-radius:6px}
 .mo .mv{font-weight:700;color:#0a7a3d;white-space:nowrap;font-variant-numeric:tabular-nums}.mo .mv small{display:block;font-weight:400;color:var(--mut);font-size:12px;text-align:right}
-.mo table{width:100%;border-collapse:collapse;font-size:14px}.mo td,.mo th{padding:8px 16px;border-top:1px solid var(--ln);text-align:left}.mo th{color:var(--mut);font-weight:500}.mo td.n{text-align:right;white-space:nowrap}
+.mo table{width:100%;border-collapse:collapse;font-size:14px}.mo td,.mo th{padding:8px 16px;border-top:1px solid var(--ln);text-align:left}.mo th{color:var(--mut);font-weight:500}.mo tr.hr{cursor:pointer}.mo tr.hr:hover td{background:#f3f6fb}.mo td.n{text-align:right;white-space:nowrap}
 @media(max-width:600px){.mo thead{display:none}.mo tr{display:grid;padding:8px 0;border-top:1px solid var(--ln)}.mo td{border:0;padding:2px 16px;text-align:left!important}.mo td::before{content:attr(data-l)': ';color:var(--mut)}}
 @media(max-width:520px){.mo summary{grid-template-columns:minmax(0,1fr) auto}.mo .bar{grid-column:1/-1;order:3}}
 </style>
 <section class="band hist" id="historico"><div class="wrap">
-  <h2>Economia com retalhos</h2><p class="sub">Valor da chapa que deixou de ser comprada a cada baixa, mês a mês.</p>
+  <h2>Economia com retalhos</h2><p class="sub">Retalhos usados e o valor da chapa que deixou de ser comprada, mês a mês. Toque num retalho para ver ou devolver ao estoque.</p>
   <div class="htot" id="hT"></div>
   <button type="button" class="pri relb" id="bRel">Relatório semanal de baixas</button>
   <div id="hL"></div>
@@ -326,8 +327,7 @@ let grpIds=[],mpIds=[],CAT={},rows=[],db=null,selMode=false,sel=new Set(),visIds
 
 function chips(){
   const ts=['Todos',...new Set(rows.map(r=>r.t))].sort((a,b)=>a==='Todos'?-1:b==='Todos'?1:a.localeCompare(b));
-  $('#chips').innerHTML=ts.map(t=>`<button class="chip" data-t="${esc(t)}" aria-pressed="${t===tipo}">${esc(tN(t))}</button>`).join('')+
-    `<button class="chip" id="cU" aria-pressed="${showUsed}">Mostrar usados</button>`;
+  $('#chips').innerHTML=ts.map(t=>`<button class="chip" data-t="${esc(t)}" aria-pressed="${t===tipo}">${esc(tN(t))}</button>`).join('');
 }
 function render(){
   const av=rows.filter(r=>r.st!=='u');
@@ -372,7 +372,7 @@ function hist(){
   $('#hL').innerHTML=ks.length?ks.map(k=>{const L=g.get(k).sort((a,b)=>b.bx.localeCompare(a.bx)),v=mt(k);
     return `<details class="mo"${k===cm?' open':''}><summary><span class="ml">${esc(mn(k).replace(/^./,c=>c.toUpperCase()))}</span><span class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span>
       <span class="mv">${esc(brl(v))}<small>${L.length} retalho${L.length===1?'':'s'} · ${(L.reduce((s,r)=>s+r.w*r.h,0)/1e4).toLocaleString('pt-BR',{maximumFractionDigits:2})} m²</small></span></summary>
-      <table class="stack"><thead><tr><th>Data</th><th>Retalho</th><th>Material</th><th>OS / cliente</th><th>Valor</th></tr></thead><tbody>${L.map(r=>`<tr><td data-l="Data">${esc(br(r.bx))}</td><td data-l="Retalho">${esc(r.w+' × '+r.h)}</td><td data-l="Material">${esc([tN(r.t),r.cor,r.marca,r.esp+'mm'].filter(Boolean).join(' · '))}</td><td data-l="OS / cliente">${esc(r.obs||'—')}</td><td data-l="Valor" class="n">${esc(brl(vv(r)))}</td></tr>`).join('')}</tbody></table></details>`}).join('')
+      <table class="stack"><thead><tr><th>Data</th><th>Retalho</th><th>Material</th><th>OS / cliente</th><th>Valor</th></tr></thead><tbody>${L.map(r=>`<tr class="hr" data-id="${esc(r.id)}" tabindex="0" title="Abrir retalho"><td data-l="Data">${esc(br(r.bx))}</td><td data-l="Retalho">${esc(r.w+' × '+r.h)}</td><td data-l="Material">${esc([tN(r.t),r.cor,r.marca,r.esp+'mm'].filter(Boolean).join(' · '))}</td><td data-l="OS / cliente">${esc(r.obs||'—')}</td><td data-l="Valor" class="n">${esc(brl(vv(r)))}</td></tr>`).join('')}</tbody></table></details>`}).join('')
     :'<p class="msg">Nenhuma baixa ainda. Ao dar baixa num retalho, o valor dele entra aqui no mês.</p>';
 }
 function selUI(){$('#bSel').setAttribute('aria-pressed',selMode);$('#bSel').textContent=selMode?'Concluir seleção':'Selecionar';
@@ -395,6 +395,7 @@ document.addEventListener('click',e=>{
   if(c){if(c.id==='cU')showUsed=!showUsed;else tipo=c.dataset.t;chips();render();return}
   if(e.target.id==='ovCf'){cfDone(false);return}
   if(e.target.closest('[data-close]')||e.target.classList.contains('ov')){close();return}
+  const hrw=e.target.closest('tr.hr');if(hrw){openPiece(hrw.dataset.id);return}
   const gm=e.target.closest('.gmp');if(gm){openMp(grpIds[+gm.dataset.gi]||[]);return}
   const p=e.target.closest('.pc');
   if(p&&selMode){const id=p.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);selUI();render();return}
