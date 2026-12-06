@@ -61,4 +61,7 @@
   sample.json=async(i,o)=>JSON.parse((await sample(i,o)).text);sample.limits=async()=>({images:true});
   const NS={db,assets,downloads,sample};
   window.claude={use:async n=>{await pronto;return NS[n]||null}};
+  // atalho para o sistema de Retalhos (acesso separado)
+  window.addEventListener('DOMContentLoaded',()=>{const h=document.querySelector('header');if(!h||document.getElementById('grRet'))return;const a=document.createElement('a');a.id='grRet';a.href='/retalhos/';a.textContent='Retalhos';
+    a.style.cssText='margin-left:auto;background:#e6007e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:8px 14px;border-radius:99px;white-space:nowrap';h.appendChild(a)});
 })();

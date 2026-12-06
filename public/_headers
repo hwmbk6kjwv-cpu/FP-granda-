@@ -2,3 +2,7 @@
   Cache-Control: no-cache, must-revalidate
 /
   Cache-Control: no-cache, must-revalidate
+/retalhos/
+  Cache-Control: no-cache, must-revalidate
+/retalhos/index.html
+  Cache-Control: no-cache, must-revalidate

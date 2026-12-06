@@ -9461,4 +9461,9 @@ $('#fdBorda').addEventListener('input',()=>{$('#fdBorda').dataset.mexeu='1';rese
 </html>
 
 
+<script>(function(){
+  // atalho para o sistema de Retalhos (acesso separado)
+  window.addEventListener('DOMContentLoaded',()=>{const h=document.querySelector('header');if(!h||document.getElementById('grRet'))return;const a=document.createElement('a');a.id='grRet';a.href='/retalhos/';a.textContent='Retalhos';
+    a.style.cssText='margin-left:auto;background:#e6007e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:8px 14px;border-radius:99px;white-space:nowrap';h.appendChild(a)});
+})();</script>
 </body></html>

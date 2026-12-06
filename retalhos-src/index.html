@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retalhos Granda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chão de fábrica, direto. IDEA: etiqueta de estoque de chapa. PICTURE: a própria lista de chapas.
+   COLOUR: branco, azul e rosa Granda. TYPE: Archivo + Inter. LAYOUT: barra de busca, lista agrupada, cadastro. */
+:root{color-scheme:light;--bg:light-dark(#fff,#0d1520);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--ln:light-dark(#e4e4e4,#2a2a2a);--card:light-dark(#f3f6fb,#16202e);--acc:#e6007e;--blu:#1a409d;--pink:#e6007e;--ok:light-dark(#0a7a3d,#4cd58a);--bad:light-dark(#b42318,#ff7a6e)}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.05}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;padding:0 16px;font-weight:600}
+button.pri{background:var(--pink);border-color:var(--pink);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;border:1.5px solid var(--ln);border-radius:10px;background:var(--bg);padding:0 12px;width:100%}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:#fff;color:var(--ink);border-top:6px solid var(--blu);border-bottom:1px solid var(--ln)}
+.top h1{color:var(--blu)}.top p{color:var(--mut)}.kpi b{color:var(--blu)}.kv b{color:var(--pink)}.kh{color:inherit;text-decoration:none}.kh b{color:#0a7a3d}.kh span{text-decoration:underline}
+.brand{display:flex;align-items:center;gap:18px}.logo{height:clamp(64px,10vw,92px);width:auto;display:block;padding-right:18px;border-right:2px solid var(--ln)}
+@media(max-width:520px){.brand{flex-direction:column;align-items:flex-start}.logo{border:0;padding:0}}
+.wm{font:800 28px/1 Archivo,sans-serif;letter-spacing:.02em;background:#fff;color:var(--blu);padding:10px 14px;border-radius:10px}.wm i{font-style:normal;color:var(--pink)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,6vw,48px);font-weight:800}
+.top p{margin:4px 0 0;font-size:15px}
+.kpis{display:flex;gap:28px;flex-wrap:wrap}
+.scanw{margin-top:22px}
+.scan{width:100%;min-height:68px;display:flex;align-items:center;gap:14px;justify-content:center;background:var(--blu);border-color:var(--blu);color:#fff;border-radius:14px;font-size:19px;font-weight:700;text-align:left}
+.scan svg{width:34px;height:34px;flex:none;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round}
+.scan small{display:block;font-size:13px;font-weight:400;opacity:.85}
+#scanE{margin-top:8px;color:var(--bad)}
+.kpi b{display:block;font:800 clamp(28px,5vw,40px)/1 Archivo,sans-serif}.kpi span{font-size:13px}
+</style>
+<header class="band top"><div class="wrap">
+  <div class="brand"><img class="logo" src="setor.svg" alt="Setor de Cortes Granda"><div><h1>Retalhos de chapa</h1><p>ACM, acrílico e PVC disponíveis no estoque</p></div></div>
+  <div class="kpis"><div class="kpi"><b id="kN">–</b><span>retalhos disponíveis</span></div><div class="kpi"><b id="kA">–</b><span>m² disponíveis</span></div><div class="kpi kv"><b id="kV">–</b><span>valor em retalhos</span></div><a class="kpi kh" href="#historico"><b id="kM">–</b><span id="kMl">economizado no mês</span></a></div>
+</div>
+  <div class="wrap scanw"><button type="button" class="scan" id="bScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg><span>Dar baixa por QR Code<small>Abre a câmera para ler a etiqueta</small></span></button>
+  <input type="file" id="scanF" accept="image/*" capture="environment" hidden><p class="hint" id="scanE"></p></div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);padding-block:12px}
+.bar .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr);gap:10px;align-items:center}
+.srch{display:flex;align-items:center;gap:8px;min-height:48px;border:2px solid var(--blu);border-radius:99px;padding:0 6px 0 14px;background:#f3f6fb;cursor:text}
+.srch:focus-within{outline:3px solid #b9c8ec}
+.srch svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--blu);stroke-width:2.6;stroke-linecap:round}
+.srch span{font-weight:700;color:var(--blu);white-space:nowrap;margin-right:4px}
+.srch input{border:0;border-left:1.5px solid #c9d5ef;border-radius:0;background:transparent;min-height:28px;padding:0 0 0 12px;margin-left:6px;outline:none}
+.fit{display:flex;gap:6px;align-items:center}.fit input{text-align:center}.fit span{color:var(--mut)}.fit .fl{white-space:nowrap;font-size:14px;flex:none}
+.flt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;grid-column:1/-1}
+.sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;grid-column:1/-1}.sel .sp{flex:1}#selN{font-weight:600;color:var(--blu)}
+#bSel[aria-pressed=true]{background:var(--blu);color:#fff;border-color:var(--blu)}
+.pc.on{background:var(--blu);color:#fff;border-color:var(--blu)}.pc.on em,.pc.on .pv{color:#fff}.pc .cd{font-size:11px;color:var(--mut);font-weight:500}.pc.on .cd{color:#cfd8ff}
+@media(max-width:560px){.flt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flt button{grid-column:1/-1}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;grid-column:1/-1}
+.chip{min-height:38px;border-radius:99px;border:1.5px solid var(--ln);padding:0 14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--blu);color:#fff;border-color:var(--blu)}
+@media(max-width:760px){.bar{position:static}.bar .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="band bar"><div class="wrap">
+  <label class="srch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Procurar</span><input id="q" type="search" placeholder="material, cor, código…"></label>
+  <div class="fit" title="Mostra só retalhos onde a peça cabe (em qualquer sentido)"><span class="fl">Peça de</span><input id="fw" inputmode="numeric" placeholder="Larg."><span>×</span><input id="fh" inputmode="numeric" placeholder="Alt."><span>cm</span></div>
+  <div class="flt"><select id="fM" aria-label="Marca"><option value="">Todas as marcas</option></select><select id="fE" aria-label="Espessura"><option value="">Todas as espessuras</option></select><button type="button" id="fX">Limpar filtros</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="sel" id="selBar"><button type="button" id="bSel">Selecionar</button><span id="selN"></span><button type="button" id="bAll" hidden>Marcar todos visíveis</button><button type="button" id="bNone" hidden>Limpar seleção</button><span class="sp"></span><button type="button" class="pri" id="bLbl">Imprimir etiquetas</button></div>
+</div></div>
+
+<style>
+#list{display:grid;gap:14px}
+.grp{background:var(--card);border-radius:14px;padding:16px 18px;border-left:5px solid var(--blu)}
+.grp.ap{background:#fff7e8;border-left-color:#e08a00}.grp.ap .tag{background:#e08a00}.grp.ap .hint{color:#9a5b00}
+.gmp{min-height:40px;margin:0 0 12px;border-color:#e08a00;color:#9a5b00;background:#fff;font-size:15px}
+.leg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:12px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.gh{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:12px}
+.gh h3{font-size:20px}.gh small{color:var(--mut);font-size:14px}
+.tag{display:inline-block;font:700 12px/1 Inter;padding:5px 7px;border-radius:6px;background:var(--blu);color:#fff;margin-right:8px;vertical-align:3px}
+.pcs{display:flex;flex-wrap:wrap;gap:8px}
+.pc{display:inline-flex;align-items:center;gap:8px;min-height:44px;border:1.5px solid var(--ln);background:var(--bg);border-radius:10px;padding:0 12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pc:hover{border-color:var(--blu)}.pc em{font-style:normal;color:var(--mut);font-weight:400;font-size:13px}
+.pc .pv{color:var(--pink);font-weight:600}.pc.used{opacity:.5;text-decoration:line-through}
+.pc.best{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.empty,.msg{color:var(--mut);padding:24px 0}.msg:empty{display:none}
+</style>
+<main class="band"><div class="wrap">
+  <div id="msg" class="msg">Carregando estoque…</div>
+  <div id="list"></div>
+</div></main>
+
+<style>
+.hist{border-top:1px solid var(--ln)}
+.hist h2{font-size:clamp(26px,4vw,36px);color:var(--blu)}.hist .sub{color:var(--mut);margin:6px 0 20px}
+.htot{font:800 clamp(30px,5vw,44px)/1 Archivo,sans-serif;color:#0a7a3d;margin-bottom:20px}.htot small{display:block;font:500 14px Inter;color:var(--mut);margin-top:6px}
+.mo{border:1px solid var(--ln);border-radius:12px;margin-bottom:10px;background:var(--bg)}
+.mo summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:14px;align-items:center;min-height:52px}
+.mo summary::-webkit-details-marker{display:none}
+.mo .ml{font-weight:600}.mo .bar{height:12px;background:var(--card);border-radius:6px;overflow:hidden}.mo .bar i{display:block;height:100%;background:#0a7a3d;border-radius:6px}
+.mo .mv{font-weight:700;color:#0a7a3d;white-space:nowrap;font-variant-numeric:tabular-nums}.mo .mv small{display:block;font-weight:400;color:var(--mut);font-size:12px;text-align:right}
+.mo table{width:100%;border-collapse:collapse;font-size:14px}.mo td,.mo th{padding:8px 16px;border-top:1px solid var(--ln);text-align:left}.mo th{color:var(--mut);font-weight:500}.mo td.n{text-align:right;white-space:nowrap}
+@media(max-width:600px){.mo thead{display:none}.mo tr{display:grid;padding:8px 0;border-top:1px solid var(--ln)}.mo td{border:0;padding:2px 16px;text-align:left!important}.mo td::before{content:attr(data-l)': ';color:var(--mut)}}
+@media(max-width:520px){.mo summary{grid-template-columns:minmax(0,1fr) auto}.mo .bar{grid-column:1/-1;order:3}}
+</style>
+<section class="band hist" id="historico"><div class="wrap">
+  <h2>Economia com retalhos</h2><p class="sub">Valor da chapa que deixou de ser comprada a cada baixa, mês a mês.</p>
+  <div class="htot" id="hT"></div>
+  <button type="button" class="pri relb" id="bRel">Relatório semanal de baixas</button>
+  <div id="hL"></div>
+</div></section>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.ov.on{display:flex}
+.dlg{background:var(--bg);border-radius:16px;padding:22px;width:min(520px,100%);max-height:92vh;overflow:auto}
+.dlg h2{font-size:24px;margin-bottom:6px}.dlg p{margin:0 0 14px;color:var(--mut)}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fg label{display:grid;gap:4px;font-size:14px;font-weight:500}.fg .full{grid-column:1/-1}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.acts .sp{flex:1}
+button.del{border-color:var(--bad);color:var(--bad)}
+.ck span{display:flex;gap:10px;align-items:center;font-weight:400}.ck input{width:22px;min-height:22px;height:22px;accent-color:#e08a00}
+.hint{margin:-4px 0 0;font-size:13px;color:var(--mut)}.hint b{color:var(--pink)}
+.val{font-size:22px;font-weight:700;color:var(--pink);margin:0 0 12px}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1em}
+</style>
+<style>
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:15;min-height:56px;padding:0 22px 0 18px;border-radius:99px;box-shadow:0 8px 24px rgba(230,0,126,.35);font-size:17px;display:flex;align-items:center;gap:8px}
+.fab b{font-size:26px;line-height:1;font-weight:500}
+main.band{padding-bottom:96px}
+</style>
+<button class="pri fab" id="bNew" aria-label="Cadastrar retalho"><b>+</b> Cadastrar</button>
+
+<div class="ov" id="ovNew"><form class="dlg" id="fNew">
+  <h2>Cadastrar retalho</h2><p>Medidas em centímetros. Use quantidade para peças iguais.</p>
+  <div class="fg">
+    <div class="full"><span class="pkh">Matéria-prima (lista Granda)</span><input type="hidden" id="nMp"><div class="pk" id="pkN"></div></div>
+    <label class="full ck"><span><input type="checkbox" id="nAp"> Não está na lista — usar o valor de um semelhante</span></label>
+    <p class="full hint" id="nMpI">Escolha da lista para preencher os campos e calcular o valor.</p>
+    <label>Tipo<select id="nT"><option>ACM</option><option value="ACR">Acrílico</option><option>PVC</option><option>PS</option><option>PETG</option><option>Outro</option></select></label>
+    <label>Espessura (mm)<input id="nE" inputmode="decimal" required></label>
+    <label>Cor / descrição<input id="nC" list="dlC" placeholder="Preto fosco" ></label>
+    <label>Marca<input id="nM" list="dlM" placeholder="Geobond"></label>
+    <label>Largura (cm)<input id="nW" inputmode="numeric" required></label>
+    <label>Altura (cm)<input id="nH" inputmode="numeric" required></label>
+    <label class="full">Quantidade<input id="nQ" inputmode="numeric" value="1"></label>
+  </div>
+  <datalist id="dlMp"></datalist><datalist id="dlC"></datalist><datalist id="dlM"></datalist>
+  <div class="err" id="nErr"></div>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Salvar</button></div>
+</form></div>
+
+<div class="ov" id="ovPc"><form class="dlg" id="fPc">
+  <h2 id="pT"></h2><p id="pS"></p><p class="val" id="pV"></p>
+  <div class="fg"><label class="full" id="pObsL">Pedido / OS onde foi usado<input id="pObs" placeholder="Ex.: OS 4512 – Cliente"></label></div>
+  <div class="err" id="pErr"></div>
+  <div class="acts"><button type="button" class="del" id="pDel">Excluir</button><span class="sp"></span><button type="button" data-close>Fechar</button><button class="pri" type="submit" id="pGo">Dar baixa</button></div>
+</form></div>
+
+<div class="ov" id="ovLbl"><form class="dlg" id="fLbl">
+  <h2>Etiquetas térmicas</h2><p>Mostra as etiquetas na tela antes de baixar. O PDF tem uma etiqueta por página, no tamanho da bobina.</p>
+  <div class="fg">
+    <label class="full">Quais retalhos<select id="lbS"></select></label>
+    <label>Tamanho da etiqueta<select id="lbT"><option value="80x50" selected>80 × 50 mm (padrão)</option><option value="100x50">100 × 50 mm</option><option value="100x40">100 × 40 mm</option><option value="80x40">80 × 40 mm</option><option value="60x40">60 × 40 mm</option><option value="50x30">50 × 30 mm</option><option value="40x25">40 × 25 mm</option></select></label>
+    <label>Código na etiqueta<select id="lbB"><option value="qr">QR Code</option><option value="bar">Código de barras</option><option value="0">Nenhum</option></select></label>
+  </div>
+  <p class="hint" style="margin-top:12px">O QR Code abre o retalho direto para dar baixa — pela câmera do celular ou pelo botão “Dar baixa por QR Code”.</p>
+  <div class="err" id="lbErr"></div>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Cancelar</button><button class="pri" type="submit" id="lbGo">Visualizar etiquetas</button></div>
+</form></div>
+
+<style>
+#pvL{display:grid;gap:12px;justify-items:center;max-height:60vh;overflow:auto;padding:12px;background:#eef1f6;border-radius:12px}
+#pvL canvas{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18);border-radius:4px;max-width:100%}
+#pvErr{color:var(--blu)}
+</style>
+<div class="ov" id="ovPv"><div class="dlg" style="width:min(460px,100%)">
+  <h2>Visualizar etiquetas</h2><p id="pvT"></p>
+  <div id="pvL"></div>
+  <div class="err" id="pvErr"></div>
+  <div class="acts"><button type="button" id="pvBack">Voltar</button><span class="sp"></span><button type="button" data-close>Fechar</button><button type="button" class="pri" id="pvDl">Baixar PDF</button></div>
+</div></div>
+
+<div class="ov" id="ovMp"><form class="dlg" id="fMp">
+  <h2>Escolher produto da lista</h2><p id="mpS"></p>
+  <div class="fg">
+    <div class="full"><input type="hidden" id="mpI"><div class="pk" id="pkM"></div></div>
+    <p class="full hint" id="mpH"></p>
+    <label class="full ck"><span><input type="checkbox" id="mpAp"> Ainda é só semelhante (continua em laranja)</span></label>
+  </div>
+  <div class="err" id="mpErr"></div>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Aplicar</button></div>
+</form></div>
+
+<style>
+.acw{position:relative;display:block}.srch{position:relative}.srch .acw{flex:1;min-width:0;position:static}.srch .acl{top:calc(100% + 6px)}
+.acl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1.5px solid var(--blu);border-radius:12px;box-shadow:0 10px 28px rgba(16,40,100,.18);max-height:280px;overflow:auto;display:none;padding:4px}
+.acl.on{display:block}
+.aci{display:block;width:100%;text-align:left;border:0;border-radius:8px;min-height:44px;padding:8px 10px;background:transparent;font-weight:500;color:var(--ink)}
+.aci:hover,.aci.hi{background:#eaf0fb}
+.aci small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.aci mark{background:none;color:var(--blu);font-weight:700}
+.acn{padding:12px;color:var(--mut);font-size:14px}
+.pkh{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.pk .pkq{margin-bottom:6px}
+.pkc{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.pkc::-webkit-scrollbar{display:none}
+.pkc button{flex:none;min-height:36px;border-radius:99px;border:1.5px solid var(--ln);padding:0 12px;font-weight:600;font-size:14px}
+.pkc button[aria-pressed=true]{background:var(--blu);border-color:var(--blu);color:#fff}
+.pkl{max-height:min(42vh,360px);overflow:auto;border:1.5px solid var(--ln);border-radius:12px;overscroll-behavior:contain}
+.pki{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--ln);border-radius:0;min-height:54px;padding:8px 12px;background:var(--bg);font-weight:600;font-size:15px;line-height:1.3}
+.pki small{display:block;font-weight:400;color:var(--mut);font-size:13px;margin-top:2px}
+.pki.on{background:var(--blu);color:#fff}.pki.on small{color:#d6def5}
+.pki:last-child{border-bottom:0}
+.pks{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--blu);min-height:1.2em}
+@media(max-width:600px){.ov{align-items:flex-start;padding:8px}.dlg{max-height:calc(100dvh - 16px);padding:18px}}
+</style>
+
+<style>
+.relb{margin:0 0 22px}
+#ovRel .dlg{width:min(860px,100%)}
+.wk{display:flex;align-items:center;gap:8px;margin:6px 0 14px}.wk b{flex:1;text-align:center;font-size:17px}.wk button{min-width:48px;padding:0}
+.rsum{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px}.rsum div b{display:block;font:800 26px/1.1 Archivo,sans-serif;color:var(--blu)}.rsum div span{font-size:13px;color:var(--mut)}
+.rgrp{border:1px solid var(--ln);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.rgh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--card);font-weight:700}.rgh span{color:var(--pink)}
+.rt{width:100%;border-collapse:collapse;font-size:14px}.rt th,.rt td{padding:8px 10px;border-top:1px solid var(--ln);text-align:left;vertical-align:middle}.rt th{color:var(--mut);font-weight:500;font-size:13px}
+.rt td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lp{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:99px;font-size:13px;border:1.5px solid var(--ln);font-weight:600;white-space:nowrap}
+.lp.on{background:#e7f6ee;border-color:#0a7a3d;color:#0a7a3d}
+.rmp{font-size:14px}.rmp li{margin:4px 0}
+@media(max-width:640px){.rt thead{display:none}.rt tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 12px;border-top:1px solid var(--ln);gap:2px 10px}.rt td{border:0;padding:0}.rt td.n{text-align:right}}
+</style>
+<div class="ov" id="ovRel"><div class="dlg">
+  <h2>Relatório semanal de baixas</h2><p>Retalhos usados na semana, por pedido, para lançar a baixa da matéria-prima no pedido original.</p>
+  <div class="wk"><button type="button" id="wkP" aria-label="Semana anterior">‹</button><b id="wkT"></b><button type="button" id="wkN" aria-label="Próxima semana">›</button></div>
+  <div class="rsum" id="rSum"></div>
+  <div id="rL"></div>
+  <h3 style="font-size:17px;margin:16px 0 6px">Total por matéria-prima</h3><ul class="rmp" id="rMp"></ul>
+  <div class="err" id="rErr"></div>
+  <div class="acts"><button type="button" id="rAll">Marcar todos como lançados</button><span class="sp"></span><button type="button" data-close>Fechar</button><button type="button" id="rCsv">Planilha (CSV)</button><button type="button" class="pri" id="rPdf">Ver PDF</button></div>
+</div></div>
+
+<style>
+#ovCam .dlg{width:min(520px,100%);text-align:center}
+#camV{width:100%;max-height:60vh;border-radius:12px;background:#000;object-fit:cover}
+.camF{position:relative}.camF::after{content:"";position:absolute;inset:18% 22%;border:3px solid var(--pink);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+</style>
+<div class="ov" id="ovCam"><div class="dlg"><h2>Aponte para o QR Code</h2><p>Centralize a etiqueta no quadro rosa.</p>
+  <div class="camF"><video id="camV" playsinline muted></video></div><p class="err" id="camE"></p>
+  <div class="acts"><button type="button" id="camFoto">Usar foto</button><span class="sp"></span><button type="button" class="pri" id="camX">Fechar</button></div></div></div>
+
+<div class="ov cf" id="ovCf" style="z-index:30"><div class="dlg" role="alertdialog" aria-modal="true">
+  <h2 id="cfT">Confirmar</h2><p id="cfM"></p>
+  <div class="acts"><span class="sp"></span><button type="button" id="cfN">Cancelar</button><button type="button" class="pri" id="cfY">Confirmar</button></div>
+</div></div>
+
+<script type="application/json" id="catData">[{"c":1049,"n":"ACM ACO ESCOVADO 1220 X 5000 03MM","t":"ACM","cor":"Aco Escovado","marca":"","esp":3.0,"a":6.1,"v":353.0,"d":"09/10/2026","m2":57.87},{"c":2213,"n":"ACM AMARELO BRILHO 1500 X 5000 03MM","t":"ACM","cor":"Amarelo Brilho","marca":"","esp":3.0,"a":7.5,"v":418.36,"d":"11/05/2026","m2":55.78},{"c":1050,"n":"ACM AZUL BRILHO 1220 X 5000 03MM REF DE COR AZ275B - BOLD","t":"ACM","cor":"Azul Brilho","marca":"Bold","esp":3.0,"a":6.1,"v":394.29,"d":"17/12/2025","m2":64.64},{"c":1051,"n":"ACM AZUL BRILHO 1500 X 5000 03MM REF DE COR AZ275B - BOLD","t":"ACM","cor":"Azul Brilho","marca":"Bold","esp":3.0,"a":7.5,"v":399.0,"d":"17/12/2025","m2":53.2},{"c":1052,"n":"ACM AZUL GM FOSCO 1220 X 5000 03MM REF DE COR 2387F - BOLD","t":"ACM","cor":"Azul Gm Fosco","marca":"Bold","esp":3.0,"a":6.1,"v":507.95,"d":"17/12/2025","m2":83.27},{"c":2340,"n":"ACM AZUL MARINHO 1500 X 5000 X 4MM PRO 127","t":"ACM","cor":"Azul Marinho","marca":"","esp":4.0,"a":7.5,"v":900.0,"d":"21/07/2026","m2":120.0},{"c":1053,"n":"ACM AZUL MARINHO FOSCO 1220 X 5000 03MM REF DE COR AZ275F - BOLD","t":"ACM","cor":"Azul Marinho Fosco","marca":"Bold","esp":3.0,"a":6.1,"v":339.69,"d":"21/11/2025","m2":55.69},{"c":1054,"n":"ACM AZUL MARINHO FOSCO 1250 X 5000 04MM - DAY BRASIL","t":"ACM","cor":"Azul Marinho Fosco","marca":"Day Brasil","esp":4.0,"a":6.25,"v":670.19,"d":"21/11/2025","m2":107.23},{"c":1055,"n":"ACM AZUL MARINHO FOSCO 1500 X 5000 03MM REF DE COR AZ275F - BOLD","t":"ACM","cor":"Azul Marinho Fosco","marca":"Bold","esp":3.0,"a":7.5,"v":411.99,"d":"21/11/2025","m2":54.93},{"c":1056,"n":"ACM AZUL MARINHO FOSCO 1500 X 5000 04MM - DAY BRASIL","t":"ACM","cor":"Azul Marinho Fosco","marca":"Day Brasil","esp":4.0,"a":7.5,"v":1019.08,"d":"25/06/2026","m2":135.88},{"c":2336,"n":"ACM AZUL OMODA BRILHO 1220 X 5000 04MM - ALUCOMAXX","t":"ACM","cor":"Azul Omoda Brilho","marca":"Alucomaxx","esp":4.0,"a":6.1,"v":1060.0,"d":"21/11/2025","m2":173.77},{"c":1057,"n":"ACM BEGE 1500 X 5000 03MM REF DE COR PRO268 - PROJETOALUMINIO","t":"ACM","cor":"Bege","marca":"Projetoaluminio","esp":3.0,"a":7.5,"v":464.37,"d":"21/11/2025","m2":61.92},{"c":1058,"n":"ACM BRANCO BRILHO 1220 X 5000 03MM","t":"ACM","cor":"Branco Brilho","marca":"","esp":3.0,"a":6.1,"v":399.9,"d":"20/11/2025","m2":65.56},{"c":1059,"n":"ACM BRANCO BRILHO 1500 X 5000 03MM","t":"ACM","cor":"Branco Brilho","marca":"","esp":3.0,"a":7.5,"v":389.0,"d":"16/06/2026","m2":51.87},{"c":2495,"n":"ACM BRANCO FOSCO 1220 X 2440 02MM","t":"ACM","cor":"Branco Fosco","marca":"","esp":2.0,"a":2.9768,"v":200.0,"d":"03/11/2026","m2":67.19},{"c":1060,"n":"ACM BRANCO FOSCO 1220 X 5000 03MM","t":"ACM","cor":"Branco Fosco","marca":"","esp":3.0,"a":6.1,"v":350.0,"d":"20/11/2025","m2":57.38},{"c":1061,"n":"ACM BRANCO FOSCO 1250 X 5000 04MM","t":"ACM","cor":"Branco Fosco","marca":"","esp":4.0,"a":6.25,"v":805.0,"d":"21/11/2025","m2":128.8},{"c":1062,"n":"ACM BRANCO FOSCO 1500 X 5000 03MM","t":"ACM","cor":"Branco Fosco","marca":"","esp":3.0,"a":7.5,"v":395.0,"d":"09/10/2026","m2":52.67},{"c":1063,"n":"ACM BRANCO FOSCO 1500 X 5000 04MM","t":"ACM","cor":"Branco Fosco","marca":"","esp":4.0,"a":7.5,"v":894.64,"d":"08/06/2026","m2":119.29},{"c":1064,"n":"ACM CIMENTO QUEIMADO 1220 X 5000 03MM","t":"ACM","cor":"Cimento Queimado","marca":"","esp":3.0,"a":6.1,"v":519.0,"d":"20/11/2025","m2":85.08},{"c":1065,"n":"ACM DARK GRAY 1250 X 5000 04MM","t":"ACM","cor":"Dark Gray","marca":"","esp":4.0,"a":6.25,"v":862.97,"d":"21/11/2025","m2":138.08},{"c":2207,"n":"ACM FINLAND GREEN 1220 X 5000 X 3MM","t":"ACM","cor":"Finland Green","marca":"","esp":3.0,"a":6.1,"v":317.0,"d":"26/08/2026","m2":51.97},{"c":1066,"n":"ACM GRAFITE METALICO 1500 X 5000 03MM REF DE COR GR430F - BOLD","t":"ACM","cor":"Grafite Metalico","marca":"Bold","esp":3.0,"a":7.5,"v":361.38,"d":"30/10/2026","m2":48.18},{"c":1067,"n":"ACM LARANJA BRILHO 1220 X 5000 03MM","t":"ACM","cor":"Laranja Brilho","marca":"","esp":3.0,"a":6.1,"v":332.99,"d":"21/11/2025","m2":54.59},{"c":1068,"n":"ACM LARANJA BRILHO 1500 X 5000 03MM","t":"ACM","cor":"Laranja Brilho","marca":"","esp":3.0,"a":7.5,"v":389.0,"d":"26/08/2026","m2":51.87},{"c":1069,"n":"ACM MADEIRA ESCURA IMBUIA 1220 X 5000 03MM REF DE COR MAD103 - BOLD","t":"ACM","cor":"Madeira Escura Imbuia","marca":"Bold","esp":3.0,"a":6.1,"v":446.4,"d":"21/11/2025","m2":73.18},{"c":1070,"n":"ACM MADEIRA SUCUPIRA 1220 X 5000 03MM DAYBRASIL","t":"ACM","cor":"Madeira Sucupira","marca":"Day Brasil","esp":3.0,"a":6.1,"v":970.0,"d":"20/11/2025","m2":159.02},{"c":1071,"n":"ACM MARROM 1500 X 5000 03MM - ACTOS","t":"ACM","cor":"Marrom","marca":"Actos","esp":3.0,"a":7.5,"v":361.38,"d":"16/10/2026","m2":48.18},{"c":1072,"n":"ACM MARROM CAFE FOSCO 1220 X 5000 03MM 7533F - BOLD","t":"ACM","cor":"Marrom Cafe Fosco","marca":"Bold","esp":3.0,"a":6.1,"v":498.18,"d":"20/11/2025","m2":81.67},{"c":1073,"n":"ACM MARROM CAFE FOSCO 1500 X 5000 03MM 7533F - BOLD","t":"ACM","cor":"Marrom Cafe Fosco","marca":"Bold","esp":3.0,"a":7.5,"v":522.53,"d":"29/10/2026","m2":69.67},{"c":1074,"n":"ACM PRATA METALICO 1220 X 5000 03MM REF DE COR PR870 - BOLD","t":"ACM","cor":"Prata Metalico","marca":"Bold","esp":3.0,"a":6.1,"v":319.9,"d":"20/11/2025","m2":52.44},{"c":1075,"n":"ACM PRATA METALICO 1500 X 5000 03MM PR870 - BOLD","t":"ACM","cor":"Prata Metalico","marca":"Bold","esp":3.0,"a":7.5,"v":395.0,"d":"16/09/2026","m2":52.67},{"c":1076,"n":"ACM PRETO BRILHO 1220 X 5000 03MM","t":"ACM","cor":"Preto Brilho","marca":"","esp":3.0,"a":6.1,"v":452.26,"d":"20/11/2025","m2":74.14},{"c":1077,"n":"ACM PRETO BRILHO 1500 X 5000 03MM","t":"ACM","cor":"Preto Brilho","marca":"","esp":3.0,"a":7.5,"v":361.38,"d":"20/11/2025","m2":48.18},{"c":1078,"n":"ACM PRETO FOSCO 1220 X 5000 03MM","t":"ACM","cor":"Preto Fosco","marca":"","esp":3.0,"a":6.1,"v":359.0,"d":"20/11/2025","m2":58.85},{"c":1079,"n":"ACM PRETO FOSCO 1500 X 5000 03MM","t":"ACM","cor":"Preto Fosco","marca":"","esp":3.0,"a":7.5,"v":395.0,"d":"16/09/2026","m2":52.67},{"c":2087,"n":"ACM PRETO FOSCO 1500X5000 4MM","t":"ACM","cor":"Preto Fosco","marca":"","esp":4.0,"a":7.5,"v":1100.0,"d":"20/02/2026","m2":146.67},{"c":1080,"n":"ACM ROXO BRILHO 1220 X 5000 03MM REF DE COR HP822 - ALUMBRASIL","t":"ACM","cor":"Roxo Brilho","marca":"Alumbrasil","esp":3.0,"a":6.1,"v":309.75,"d":"05/08/2026","m2":50.78},{"c":1081,"n":"ACM VERDE FOSCO SICREDI 1220 X 5000 03MM","t":"ACM","cor":"Verde Fosco Sicredi","marca":"","esp":3.0,"a":6.1,"v":490.98,"d":"20/11/2025","m2":80.49},{"c":2303,"n":"ACM VERDE J. DEERE 1500 X 5000 03MM REF PRO12820","t":"ACM","cor":"Verde J. Deere","marca":"","esp":3.0,"a":7.5,"v":528.05,"d":"24/06/2026","m2":70.41},{"c":2351,"n":"ACM VERMELHO 1250 X 5000 04MM","t":"ACM","cor":"Vermelho","marca":"","esp":4.0,"a":6.25,"v":805.0,"d":"21/11/2025","m2":128.8},{"c":1082,"n":"ACM VERMELHO BRILHO 1220 X 5000 03MM","t":"ACM","cor":"Vermelho Brilho","marca":"","esp":3.0,"a":6.1,"v":308.72,"d":"08/06/2026","m2":50.61},{"c":1083,"n":"ACM VERMELHO BRILHO 1500 X 5000 03MM","t":"ACM","cor":"Vermelho Brilho","marca":"","esp":3.0,"a":7.5,"v":361.38,"d":"16/10/2026","m2":48.18},{"c":2105,"n":"ACM VERMELHO ESCURO 1500 X 5000 3MM REF. PRO 129","t":"ACM","cor":"Vermelho Escuro","marca":"","esp":3.0,"a":7.5,"v":635.06,"d":"31/07/2026","m2":84.67},{"c":1084,"n":"ACM VERMELHO FOSCO 1220 X 5000 03MM REF DE COR VM185F - BOLD","t":"ACM","cor":"Vermelho Fosco","marca":"Bold","esp":3.0,"a":6.1,"v":339.69,"d":"20/11/2025","m2":55.69},{"c":1085,"n":"ACM VINHO BRILHO 1220 X 5000 03MM REF. PRO3777","t":"ACM","cor":"Vinho Brilho","marca":"","esp":3.0,"a":6.1,"v":488.58,"d":"20/11/2025","m2":80.1},{"c":1086,"n":"ACRILICO AMARELO 1000 X 2000 03MM AM160 - BOLD","t":"ACR","cor":"Amarelo","marca":"Bold","esp":3.0,"a":2.0,"v":398.82,"d":"23/12/2025","m2":199.41},{"c":1087,"n":"ACRILICO AMARELO 1000 X 2000 05MM AM160 - BOLD","t":"ACR","cor":"Amarelo","marca":"Bold","esp":5.0,"a":2.0,"v":600.26,"d":"23/12/2025","m2":300.13},{"c":1088,"n":"ACRILICO AMARELO 2000 X 3000 04MM AM160 - BOLD","t":"ACR","cor":"Amarelo","marca":"Bold","esp":4.0,"a":6.0,"v":2476.0,"d":"02/10/2026","m2":412.67},{"c":1089,"n":"ACRILICO AZUL GM 1000 X 2000 03MM AZ-521 - BOLD","t":"ACR","cor":"Azul Gm","marca":"Bold","esp":3.0,"a":2.0,"v":270.73,"d":"23/12/2025","m2":135.37},{"c":1090,"n":"ACRILICO CRISTAL 1000 X 2000 02MM","t":"ACR","cor":"Cristal","marca":"","esp":2.0,"a":2.0,"v":146.9,"d":"02/06/2026","m2":73.45},{"c":1091,"n":"ACRILICO CRISTAL 1000 X 2000 03MM","t":"ACR","cor":"Cristal","marca":"","esp":3.0,"a":2.0,"v":198.99,"d":"25/12/2025","m2":99.5},{"c":1092,"n":"ACRILICO CRISTAL 1000 X 2000 05MM","t":"ACR","cor":"Cristal","marca":"","esp":5.0,"a":2.0,"v":320.47,"d":"24/12/2025","m2":160.24},{"c":1093,"n":"ACRILICO CRISTAL 1000 X 2000 08MM","t":"ACR","cor":"Cristal","marca":"","esp":8.0,"a":2.0,"v":517.77,"d":"21/12/2025","m2":258.88},{"c":1094,"n":"ACRILICO CRISTAL 1000 X 2000 10MM","t":"ACR","cor":"Cristal","marca":"","esp":10.0,"a":2.0,"v":599.55,"d":"28/08/2026","m2":299.77},{"c":1095,"n":"ACRILICO CRISTAL 1220 X 2440 02MM","t":"ACR","cor":"Cristal","marca":"","esp":2.0,"a":2.9768,"v":186.58,"d":"30/10/2026","m2":62.68},{"c":1096,"n":"ACRILICO CRISTAL 1220 X 2440 08MM","t":"ACR","cor":"Cristal","marca":"","esp":8.0,"a":2.9768,"v":711.18,"d":"30/10/2026","m2":238.91},{"c":1097,"n":"ACRILICO CRISTAL 2000 X 3000 03MM","t":"ACR","cor":"Cristal","marca":"","esp":3.0,"a":6.0,"v":537.78,"d":"30/10/2026","m2":89.63},{"c":1098,"n":"ACRILICO CRISTAL 2000 X 3000 04MM","t":"ACR","cor":"Cristal","marca":"","esp":4.0,"a":6.0,"v":716.67,"d":"24/08/2026","m2":119.44},{"c":1099,"n":"ACRILICO CRISTAL 2000 X 3000 05MM","t":"ACR","cor":"Cristal","marca":"","esp":5.0,"a":6.0,"v":988.86,"d":"17/12/2025","m2":164.81},{"c":2472,"n":"ACRILICO CRISTAL 2000 X 3000 06MM","t":"ACR","cor":"Cristal","marca":"","esp":6.0,"a":6.0,"v":1240.18,"d":"25/10/2026","m2":206.7},{"c":1100,"n":"ACRILICO GRAFITE 1000 X 2000 03MM 1974 - ACRILSUL","t":"ACR","cor":"Grafite","marca":"Acrilsul","esp":3.0,"a":2.0,"v":218.29,"d":"22/12/2025","m2":109.14},{"c":1101,"n":"ACRILICO LARANJA 1000 X 2000 03MM LA200 - ACRILSUL","t":"ACR","cor":"Laranja","marca":"Acrilsul","esp":3.0,"a":2.0,"v":325.0,"d":"22/12/2025","m2":162.5},{"c":1102,"n":"ACRILICO LEITOSO 1000 X 2000 02MM","t":"ACR","cor":"Leitoso","marca":"","esp":2.0,"a":2.0,"v":137.19,"d":"24/08/2026","m2":68.59},{"c":1103,"n":"ACRILICO LEITOSO 1000 X 2000 03MM","t":"ACR","cor":"Leitoso","marca":"","esp":3.0,"a":2.0,"v":196.45,"d":"24/08/2026","m2":98.22},{"c":1104,"n":"ACRILICO LEITOSO 1000 X 2000 05MM","t":"ACR","cor":"Leitoso","marca":"","esp":5.0,"a":2.0,"v":358.66,"d":"17/12/2025","m2":179.33},{"c":1105,"n":"ACRILICO LEITOSO 1000 X 2000 10MM","t":"ACR","cor":"Leitoso","marca":"","esp":10.0,"a":2.0,"v":698.55,"d":"17/12/2025","m2":349.27},{"c":1106,"n":"ACRILICO LEITOSO 1220 X 2440 02MM","t":"ACR","cor":"Leitoso","marca":"","esp":2.0,"a":2.9768,"v":254.54,"d":"01/12/2025","m2":85.51},{"c":1107,"n":"ACRILICO LEITOSO 2000 X 3000 03MM","t":"ACR","cor":"Leitoso","marca":"","esp":3.0,"a":6.0,"v":729.48,"d":"09/10/2026","m2":121.58},{"c":1108,"n":"ACRILICO LEITOSO 2000 X 3000 04MM","t":"ACR","cor":"Leitoso","marca":"","esp":4.0,"a":6.0,"v":972.59,"d":"09/10/2026","m2":162.1},{"c":1109,"n":"ACRILICO LEITOSO 2000 X 3000 06MM","t":"ACR","cor":"Leitoso","marca":"","esp":6.0,"a":6.0,"v":1680.0,"d":"16/12/2025","m2":280.0},{"c":1110,"n":"ACRILICO MARROM 1000 X 2000 03MM","t":"ACR","cor":"Marrom","marca":"","esp":3.0,"a":2.0,"v":276.0,"d":"16/12/2025","m2":138.0},{"c":1111,"n":"ACRILICO NIGHTeDAY 1000 X 2000 03MM","t":"ACR","cor":"Nighteday","marca":"","esp":3.0,"a":2.0,"v":285.0,"d":"10/12/2025","m2":142.5},{"c":1112,"n":"ACRILICO NIGHTeDAY 2000 X 3000 03MM","t":"ACR","cor":"Nighteday","marca":"","esp":3.0,"a":6.0,"v":765.63,"d":"19/06/2026","m2":127.61},{"c":1113,"n":"ACRILICO PRETO 1000 X 2000 02MM","t":"ACR","cor":"Preto","marca":"","esp":2.0,"a":2.0,"v":210.11,"d":"16/12/2025","m2":105.06},{"c":1114,"n":"ACRILICO PRETO 1000 X 2000 03MM","t":"ACR","cor":"Preto","marca":"","esp":3.0,"a":2.0,"v":341.34,"d":"17/12/2025","m2":170.67},{"c":1115,"n":"ACRILICO PRETO 1000 X 2000 05MM","t":"ACR","cor":"Preto","marca":"","esp":5.0,"a":2.0,"v":453.85,"d":"19/06/2026","m2":226.93},{"c":1116,"n":"ACRILICO PRETO 1000 X 2000 10MM","t":"ACR","cor":"Preto","marca":"","esp":10.0,"a":2.0,"v":663.81,"d":"15/12/2025","m2":331.9},{"c":1117,"n":"ACRILICO ROSE 1000 X 2000 02MM","t":"ACR","cor":"Rose","marca":"","esp":2.0,"a":2.0,"v":309.93,"d":"16/12/2025","m2":154.97},{"c":1118,"n":"ACRILICO VERDE 1000 X 2000 03MM VE406 - ACRILSUL (COAMO)","t":"ACR","cor":"Verde","marca":"Acrilsul","esp":3.0,"a":2.0,"v":218.16,"d":"15/12/2025","m2":109.08},{"c":1119,"n":"ACRILICO VERDE 1000 X 2000 03MM VE460 - ACRILSUL (SICREDI)","t":"ACR","cor":"Verde","marca":"Acrilsul","esp":3.0,"a":2.0,"v":335.3,"d":"16/12/2025","m2":167.65},{"c":1120,"n":"ACRILICO VERMELHO 1000 X 2000 02MM","t":"ACR","cor":"Vermelho","marca":"","esp":2.0,"a":2.0,"v":173.11,"d":"15/12/2025","m2":86.56},{"c":1121,"n":"ACRILICO VERMELHO 1000 X 2000 03MM","t":"ACR","cor":"Vermelho","marca":"","esp":3.0,"a":2.0,"v":247.34,"d":"19/06/2026","m2":123.67},{"c":1122,"n":"ACRILICO VERMELHO 2000 X 3000 03MM VM101 - ACRILSUL","t":"ACR","cor":"Vermelho","marca":"Acrilsul","esp":3.0,"a":6.0,"v":693.74,"d":"17/07/2026","m2":115.62},{"c":1123,"n":"ACRILICO VIOLETA 1000 X 2000 03MM","t":"ACR","cor":"Violeta","marca":"","esp":3.0,"a":2.0,"v":259.75,"d":"22/12/2025","m2":129.88},{"c":1963,"n":"CHAPA PS BRANCO 1000 X 2000 01MM","t":"PS","cor":"Branco","marca":"","esp":1.0,"a":2.0,"v":25.42,"d":"13/01/2026","m2":12.71},{"c":1854,"n":"CHAPA PS BRANCO 1000 X 2000 03MM","t":"PS","cor":"Branco","marca":"","esp":3.0,"a":2.0,"v":79.08,"d":"30/12/2025","m2":39.54},{"c":1948,"n":"CHAPA PS BRANCO LUMINARIA 1000 X 2000 02MM","t":"PS","cor":"Branco Luminaria","marca":"","esp":2.0,"a":2.0,"v":94.72,"d":"13/01/2026","m2":47.36},{"c":1949,"n":"CHAPA PS BRANCO TRANSLUCIDO 1000 X 2000 01MM","t":"PS","cor":"Branco Translucido","marca":"","esp":1.0,"a":2.0,"v":41.0,"d":"24/08/2026","m2":20.5},{"c":1950,"n":"CHAPA PS CRISTAL 1000 X 2000 1,5MM","t":"PS","cor":"Cristal","marca":"","esp":1.5,"a":2.0,"v":57.5,"d":"30/10/2026","m2":28.75},{"c":1855,"n":"CHAPA PS PRETO 1000 X 2000 01MM","t":"PS","cor":"Preto","marca":"","esp":1.0,"a":2.0,"v":45.0,"d":"30/12/2025","m2":22.5},{"c":2301,"n":"PETG CRISTAL 0,75 X 1220 X 2440 MM","t":"PETG","cor":"Cristal","marca":"","esp":0.75,"a":2.9768,"v":59.96,"d":"02/07/2026","m2":20.14},{"c":1824,"n":"PVC EXPANDIDO 1,22X2,44 02MM","t":"PVC","cor":"Branco","marca":"Expandido","esp":2.0,"a":2.9768,"v":79.0,"d":"06/01/2026","m2":26.54},{"c":1825,"n":"PVC EXPANDIDO 1,22X2,44 03MM","t":"PVC","cor":"Branco","marca":"Expandido","esp":3.0,"a":2.9768,"v":70.0,"d":"07/01/2026","m2":23.52},{"c":1826,"n":"PVC EXPANDIDO 1,22X2,44 10MM","t":"PVC","cor":"Branco","marca":"Expandido","esp":10.0,"a":2.9768,"v":126.21,"d":"09/10/2026","m2":42.4},{"c":1827,"n":"PVC EXPANDIDO 1,22X2,44 20MM","t":"PVC","cor":"Branco","marca":"Expandido","esp":20.0,"a":2.9768,"v":302.47,"d":"28/10/2026","m2":101.61},{"c":1828,"n":"PVC EXPANDIDO 1,22X2,44 30MM","t":"PVC","cor":"Branco","marca":"Expandido","esp":30.0,"a":2.9768,"v":460.95,"d":"14/07/2026","m2":154.85}]</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:NaN};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const mpOf=r=>CAT[r.mp];
+const val=r=>{const c=mpOf(r);return c?r.w*r.h/1e4*c.m2:0};
+const code=r=>r.cd||(/^r\d{3}$/.test(r.id)?r.id:r.id.slice(-6)).toUpperCase();
+const abbr=c=>{const w=c.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[\s()]+/).filter(Boolean);return w.length?(w[0].slice(0,2)+(w[1]?w[1][0]:'')).toUpperCase():'XX'};
+const cdBase=d=>`${d.t.toUpperCase()}${String(d.esp).replace(/\D/g,'')}-${abbr(d.cor)}-${d.w}X${d.h}`;
+const nextCd=(b,extra=[])=>{let n=0;for(const c of [...rows.map(r=>r.cd),...extra])if(c&&c.startsWith(b+'-'))n=Math.max(n,parseInt(c.slice(b.length+1))||0);return `${b}-${String(n+1).padStart(2,'0')}`};
+const tN=t=>({ACR:'Acrílico'})[t]||t;
+const br=s=>s?s.split('-').reverse().join('/'):'';
+let grpIds=[],mpIds=[],CAT={},rows=[],db=null,selMode=false,sel=new Set(),visIds=[],tipo='Todos',showUsed=false,cur=null;
+
+function chips(){
+  const ts=['Todos',...new Set(rows.map(r=>r.t))].sort((a,b)=>a==='Todos'?-1:b==='Todos'?1:a.localeCompare(b));
+  $('#chips').innerHTML=ts.map(t=>`<button class="chip" data-t="${esc(t)}" aria-pressed="${t===tipo}">${esc(tN(t))}</button>`).join('')+
+    `<button class="chip" id="cU" aria-pressed="${showUsed}">Mostrar usados</button>`;
+}
+function render(){
+  const av=rows.filter(r=>r.st!=='u');
+  $('#kN').textContent=av.length;
+  $('#kA').textContent=(av.reduce((s,r)=>s+r.w*r.h,0)/1e4).toLocaleString('pt-BR',{maximumFractionDigits:1});
+  $('#kV').textContent=brl(av.reduce((s,r)=>s+val(r),0));
+  const q=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const fw=num($('#fw').value),fh=num($('#fh').value),fit=fw>0&&fh>0;
+  const fits=r=>!fit||(r.w>=fw&&r.h>=fh)||(r.w>=fh&&r.h>=fw);
+  const fM=$('#fM').value,fE=$('#fE').value;
+  const list=rows.filter(r=>(showUsed||r.st!=='u')&&(tipo==='Todos'||r.t===tipo)&&fits(r)&&(!fM||r.marca===fM)&&(!fE||String(r.esp)===fE)&&
+    q.every(w=>`${r.t} ${r.cor} ${r.marca} ${r.esp}mm ${r.mp||''} ${mpOf(r)?.n||''} ${code(r)}`.toLowerCase().includes(w)));
+  visIds=list.filter(r=>r.st!=='u').map(r=>r.id);
+  const g=new Map();
+  for(const r of list){const k=[tN(r.t),r.cor,r.marca,r.esp,r.mp||'',r.ap?1:''].join('|');(g.get(k)||g.set(k,[]).get(k)).push(r)}
+  grpIds=[];
+  const keys=[...g.keys()].sort((a,b)=>{const A=a.split('|'),B=b.split('|');return A[0].localeCompare(B[0])||A[1].localeCompare(B[1])||A[2].localeCompare(B[2])||A[3]-B[3]});
+  let best=null;if(fit){for(const r of list)if(r.st!=='u'&&(!best||r.w*r.h<best.w*best.h))best=r}
+  if(window.GRANDA_RET&&!rows.length&&!$('#bImp')){const b=document.createElement('button');b.id='bImp';b.className='pri';b.textContent='Importar estoque inicial (retalhos já cadastrados)';b.style.margin='12px 0';
+    b.onclick=async()=>{if(!await ask('Importar estoque inicial?','Carrega os retalhos que já estavam cadastrados no sistema anterior.','Importar'))return;b.disabled=true;b.textContent='Importando…';try{await GRANDA_RET.importar();b.remove()}catch(x){b.disabled=false;b.textContent='Não foi possível importar. Tentar de novo'}};$('#msg').after(b)}
+  if(rows.length&&$('#bImp'))$('#bImp').remove();
+  $('#msg').textContent=rows.length?(list.length?'':(fit?'Nenhum retalho comporta essa medida.':'Nada encontrado.')):'Nenhum retalho cadastrado ainda.';
+  $('#list').innerHTML=keys.map(k=>{
+    const ps=g.get(k).sort((a,b)=>(a.st==='u')-(b.st==='u')||b.w*b.h-a.w*a.h),r=ps[0];
+    const vv=ps.filter(p=>p.st!=='u').reduce((s,p)=>s+val(p),0),c=mpOf(r);
+    const n=ps.filter(p=>p.st!=='u').length,m2=ps.filter(p=>p.st!=='u').reduce((s,p)=>s+p.w*p.h,0)/1e4;
+    return `<section class="grp"><div class="gh"><h3><span class="tag">${esc(tN(r.t))}</span>${[r.cor,r.marca,r.esp+'mm'].filter(Boolean).map(esc).join(' · ')}</h3>
+      <small>${n} disp. · ${m2.toLocaleString('pt-BR',{maximumFractionDigits:2})} m² · <b style="color:var(--pink)">${brl(vv)}</b></small></div>
+      <p class="hint" style="margin:-6px 0 10px">${c?(r.ap?'Valor por semelhante: ':'')+esc(c.c+' · '+c.n+' · '+brl(c.m2)+'/m²'):'Sem valor'}</p>
+
+      <div class="pcs">${ps.map(p=>`<button class="pc${p.st==='u'?' used':''}${p===best?' best':''}${sel.has(p.id)?' on':''}" data-id="${esc(p.id)}" aria-pressed="${sel.has(p.id)}"><span class="cd">#${esc(code(p).split('-').pop())}</span> ${esc(p.w)}×${esc(p.h)}${val(p)?` <em class="pv">${esc(brl(val(p)))}</em>`:''}${p.st==='u'?` <em>${esc(br(p.bx))}</em>`:''}</button>`).join('')}</div></section>`;
+  }).join('');
+}
+function hist(){
+  const us=rows.filter(r=>r.st==='u'&&r.bx),g=new Map(),vv=r=>r.vb||val(r);
+  for(const r of us){const k=r.bx.slice(0,7);(g.get(k)||g.set(k,[]).get(k)).push(r)}
+  const ks=[...g.keys()].sort().reverse(),tot=us.reduce((s,r)=>s+vv(r),0),cm=today().slice(0,7);
+  const mt=k=>(g.get(k)||[]).reduce((s,r)=>s+vv(r),0),mx=Math.max(1,...ks.map(mt));
+  const mn=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  $('#kM').textContent=brl(mt(cm));$('#kMl').textContent='economizado em '+mn(cm).split(' ')[0];
+  $('#hT').innerHTML=`${esc(brl(tot))}<small>${us.length} retalho${us.length===1?'':'s'} usado${us.length===1?'':'s'} no total</small>`;
+  $('#hL').innerHTML=ks.length?ks.map(k=>{const L=g.get(k).sort((a,b)=>b.bx.localeCompare(a.bx)),v=mt(k);
+    return `<details class="mo"${k===cm?' open':''}><summary><span class="ml">${esc(mn(k).replace(/^./,c=>c.toUpperCase()))}</span><span class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span>
+      <span class="mv">${esc(brl(v))}<small>${L.length} retalho${L.length===1?'':'s'} · ${(L.reduce((s,r)=>s+r.w*r.h,0)/1e4).toLocaleString('pt-BR',{maximumFractionDigits:2})} m²</small></span></summary>
+      <table class="stack"><thead><tr><th>Data</th><th>Retalho</th><th>Material</th><th>OS / cliente</th><th>Valor</th></tr></thead><tbody>${L.map(r=>`<tr><td data-l="Data">${esc(br(r.bx))}</td><td data-l="Retalho">${esc(r.w+' × '+r.h)}</td><td data-l="Material">${esc([tN(r.t),r.cor,r.marca,r.esp+'mm'].filter(Boolean).join(' · '))}</td><td data-l="OS / cliente">${esc(r.obs||'—')}</td><td data-l="Valor" class="n">${esc(brl(vv(r)))}</td></tr>`).join('')}</tbody></table></details>`}).join('')
+    :'<p class="msg">Nenhuma baixa ainda. Ao dar baixa num retalho, o valor dele entra aqui no mês.</p>';
+}
+function selUI(){$('#bSel').setAttribute('aria-pressed',selMode);$('#bSel').textContent=selMode?'Concluir seleção':'Selecionar';
+  $('#bAll').hidden=$('#bNone').hidden=!selMode;$('#selN').textContent=selMode||sel.size?`${sel.size} selecionado${sel.size===1?'':'s'}`:'';}
+function filters(){const opt=(el,vals,all,f)=>{const v=el.value;el.innerHTML=`<option value="">${all}</option>`+vals.map(x=>`<option value="${esc(x)}">${esc(f(x))}</option>`).join('');el.value=vals.map(String).includes(v)?v:''};
+  opt($('#fM'),[...new Set(rows.map(r=>r.marca).filter(Boolean))].sort(),'Todas as marcas',x=>x);
+  opt($('#fE'),[...new Set(rows.map(r=>r.esp))].sort((a,b)=>a-b).map(String),'Todas as espessuras',x=>x.replace('.',',')+'mm');}
+function lists(){
+  const u=(f)=>[...new Set(rows.map(r=>r[f]).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join('');
+  $('#dlC').innerHTML=u('cor');$('#dlM').innerHTML=u('marca');
+}
+let cfRes=null;
+const ask=(t,m,y,danger)=>new Promise(res=>{cfRes=res;$('#cfT').textContent=t;$('#cfM').textContent=m;const b=$('#cfY');b.textContent=y;
+  b.style.background=danger?'var(--bad)':'';b.style.borderColor=danger?'var(--bad)':'';$('#ovCf').classList.add('on');b.focus()});
+const cfDone=v=>{$('#ovCf').classList.remove('on');const r=cfRes;cfRes=null;r&&r(v)};
+$('#cfY').onclick=()=>cfDone(true);$('#cfN').onclick=()=>cfDone(false);
+const open=id=>$(id).classList.add('on'),close=()=>document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.chip');
+  if(c){if(c.id==='cU')showUsed=!showUsed;else tipo=c.dataset.t;chips();render();return}
+  if(e.target.id==='ovCf'){cfDone(false);return}
+  if(e.target.closest('[data-close]')||e.target.classList.contains('ov')){close();return}
+  const gm=e.target.closest('.gmp');if(gm){openMp(grpIds[+gm.dataset.gi]||[]);return}
+  const p=e.target.closest('.pc');
+  if(p&&selMode){const id=p.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);selUI();render();return}
+  if(p)openPiece(p.dataset.id);
+});
+function openPiece(id){{cur=rows.find(r=>r.id===id);if(!cur)return;
+    const u=cur.st==='u';
+    $('#pT').textContent=`${cur.w} × ${cur.h} cm`;
+    $('#pS').textContent=`${code(cur)} — ${tN(cur.t)} ${cur.cor}${cur.marca?' · '+cur.marca:''} · ${cur.esp}mm`+(u?` — baixado em ${br(cur.bx)}${cur.obs?' ('+cur.obs+')':''}`:` — cadastrado em ${br(cur.cr)}`);
+    {const c=mpOf(cur);$('#pV').textContent=c?`${brl(val(cur))} · ${cur.ap?'semelhante: ':''}${c.c} ${c.n}`:'Sem matéria-prima vinculada';}
+    $('#pObsL').style.display=u?'none':'';$('#pObs').value='';$('#pErr').textContent='';
+    $('#pGo').textContent=u?'Voltar ao estoque':'Dar baixa';
+    close();open('#ovPc');if(!u)setTimeout(()=>$('#pObs').focus(),50);}
+}
+const mpPick=()=>{const c=CAT[parseInt($('#nMp').value)];
+  if(!c){$('#nMpI').textContent='Escolha da lista para preencher os campos e calcular o valor.';return null}
+  if($('#nAp').checked){mpCalc();return c}
+  $('#nT').value=c.t;$('#nE').value=String(c.esp).replace('.',',');$('#nC').value=c.cor;$('#nM').value=c.marca;mpCalc();return c};
+const mpCalc=()=>{const c=CAT[parseInt($('#nMp').value)];if(!c)return;const w=num($('#nW').value),h=num($('#nH').value),q=parseInt($('#nQ').value)||1;
+  $('#nMpI').innerHTML=`${esc(brl(c.m2))}/m²`+(w>0&&h>0?` · retalho vale <b>${esc(brl(w*h/1e4*c.m2*q))}</b>`:'')};
+$('#nMp').addEventListener('change',mpPick);$('#nAp').addEventListener('change',()=>{$('#nMp').placeholder=$('#nAp').checked?'Item semelhante para o valor (ex.: leitoso 4mm)':'Digite: preto fosco 1500, cristal 3mm, 1079…';mpCalc()});$('#nMp').addEventListener('input',mpPick);
+['#nW','#nH','#nQ'].forEach(s=>$(s).addEventListener('input',mpCalc));
+$('#bNew').onclick=()=>{$('#nErr').textContent='';pkN.reset();open('#ovNew')};
+['#q','#fw','#fh'].forEach(s=>$(s).addEventListener('input',render));['#fM','#fE'].forEach(s=>$(s).addEventListener('change',render));
+$('#fX').onclick=()=>{$('#q').value=$('#fw').value=$('#fh').value=$('#fM').value=$('#fE').value='';tipo='Todos';chips();render()};
+$('#bSel').onclick=()=>{selMode=!selMode;selUI();render()};
+$('#bAll').onclick=()=>{visIds.forEach(i=>sel.add(i));selUI();render()};
+$('#bNone').onclick=()=>{sel.clear();selUI();render()};
+$('#bLbl').onclick=()=>{const n=sel.size,v=visIds.length,a=rows.filter(r=>r.st!=='u').length;
+  $('#lbS').innerHTML=`<option value="sel"${n?'':' disabled'}>Só os selecionados (${n})</option><option value="vis">Todos que aparecem na busca (${v})</option><option value="all">Todos disponíveis (${a})</option>`;
+  $('#lbS').value=n?'sel':'vis';$('#lbErr').textContent='';open('#ovLbl')};
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(cfRes)cfDone(false);else close()});
+
+$('#fNew').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db){$('#nErr').textContent='Sem conexão com o banco.';return}
+  const w=num($('#nW').value),h=num($('#nH').value),esp=num($('#nE').value),qt=Math.max(1,Math.min(50,parseInt($('#nQ').value)||1));
+  if(!(w>0&&h>0&&esp>0)){$('#nErr').textContent='Preencha espessura, largura e altura.';return}
+  const mc=CAT[parseInt($('#nMp').value)];
+  const d={t:$('#nT').value,cor:$('#nC').value.trim(),marca:$('#nM').value.trim(),esp,w,h,st:'d',cr:today()};if(mc)d.mp=mc.c;if($('#nAp').checked)d.ap=true;
+  if(!await ask('Cadastrar retalho?',`${qt}× ${w} × ${h} cm — ${[tN(d.t),d.cor,d.marca,esp+'mm'].filter(Boolean).join(' · ')}`+(mc?` — ${brl(w*h/1e4*mc.m2*qt)}${d.ap?' (valor de semelhante)':''}`:' — sem valor (fora da lista)'),'Cadastrar'))return;
+  try{const made=[];for(let i=0;i<qt;i++){const cd=nextCd(cdBase(d),made);made.push(cd);await db.collection('retalhos').doc('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)).set({...d,cd})}
+    $('#nW').value=$('#nH').value='';pkN.reset();$('#nAp').checked=false;$('#nMpI').textContent='Escolha da lista para preencher os campos e calcular o valor.';$('#nQ').value='1';close();}
+  catch(x){$('#nErr').textContent=x.code==='invalid_argument'?'Você não tem permissão para editar.':'Não foi possível salvar. Tente de novo.'}
+});
+$('#fPc').addEventListener('submit',async e=>{
+  e.preventDefault();if(!cur||!db)return;
+  const u=cur.st==='u',lbl=`${cur.w} × ${cur.h} cm — ${[tN(cur.t),cur.cor,cur.marca,cur.esp+'mm'].filter(Boolean).join(' · ')}`;
+  if(!await ask(u?'Voltar ao estoque?':'Dar baixa neste retalho?',lbl,u?'Voltar ao estoque':'Dar baixa'))return;
+  try{await db.collection('retalhos').doc(cur.id).update(u?{st:'d',bx:'',obs:'',vb:0}:{st:'u',bx:today(),obs:$('#pObs').value.trim(),vb:Math.round(val(cur)*100)/100});close()}
+  catch(x){$('#pErr').textContent='Não foi possível salvar.'}
+});
+const nz=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function ac(inp,src,pick){
+  const wrap=document.createElement('span');wrap.className='acw';inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
+  const box=document.createElement('div');box.className='acl';box.setAttribute('role','listbox');wrap.appendChild(box);
+  let items=[],hi=-1;
+  const hl=(t,ws)=>{let h=esc(t);for(const w of ws){if(!w)continue;const i=nz(h).indexOf(w);if(i>=0)h=h.slice(0,i)+'<mark>'+h.slice(i,i+w.length)+'</mark>'+h.slice(i+w.length)}return h};
+  const show=()=>{const q=inp.value.trim();if(!q){box.classList.remove('on');return}
+    const ws=nz(q).split(/\s+/).filter(Boolean);items=src(ws).slice(0,40);hi=-1;
+    box.innerHTML=items.length?items.map((it,i)=>`<button type="button" class="aci" data-i="${i}">${hl(it.t,ws)}${it.s?`<small>${esc(it.s)}</small>`:''}</button>`).join(''):'<div class="acn">Nada encontrado</div>';
+    box.classList.add('on')};
+  const go=i=>{const it=items[i];if(!it)return;box.classList.remove('on');pick(it)};
+  inp.setAttribute('autocomplete','off');
+  inp.addEventListener('input',show);inp.addEventListener('focus',show);
+  inp.addEventListener('blur',()=>setTimeout(()=>box.classList.remove('on'),150));
+  inp.addEventListener('keydown',e=>{if(!box.classList.contains('on'))return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;box.querySelectorAll('.aci').forEach((b,i)=>b.classList.toggle('hi',i===hi));box.children[hi]?.scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'&&hi>=0){e.preventDefault();go(hi)}else if(e.key==='Escape'){e.stopPropagation();box.classList.remove('on')}});
+  box.addEventListener('pointerdown',e=>e.preventDefault());
+  box.addEventListener('click',e=>{const b=e.target.closest('.aci');if(b)go(+b.dataset.i)});
+}
+const catSrc=ws=>Object.values(CAT).map(c=>{const h=nz(c.c+' '+c.n+' '+c.t+' '+c.esp+'mm'),tk=h.split(/[\s·-]+/);return{c,ok:ws.every(w=>h.includes(w)),sc:ws.reduce((s,w)=>s+(tk.some(t=>t.startsWith(w))?2:1),0)}}).filter(x=>x.ok).sort((a,b)=>b.sc-a.sc||a.c.n.localeCompare(b.c.n)).map(({c})=>c).map(c=>({t:`${c.c} · ${c.n}`,s:`${tN(c.t)} · ${String(c.esp).replace('.',',')}mm · ${brl(c.m2)}/m²`,v:`${c.c} · ${c.n}`}));
+const TIPOS=[['','Todos'],['ACM','ACM'],['ACR','Acrílico'],['PVC','PVC'],['PS','PS'],['PETG','PETG']];
+const shortN=c=>c.n.replace(/^(ACM|ACRILICO|PVC EXPANDIDO|CHAPA PS|PETG)\s*/i,'');
+function picker(root,hid){
+  root.innerHTML='<input class="pkq" type="search" placeholder="Filtrar por cor, marca ou código" autocomplete="off"><div class="pkc pkt"></div><div class="pkc pke"></div><div class="pkl"></div><p class="pks"></p>';
+  const q=root.querySelector('.pkq'),ct=root.querySelector('.pkt'),ce=root.querySelector('.pke'),L=root.querySelector('.pkl'),S=root.querySelector('.pks');
+  const st={t:'',e:'',sel:0};
+  const draw=()=>{const all=Object.values(CAT);
+    ct.innerHTML=TIPOS.filter(([v])=>!v||all.some(c=>c.t===v)).map(([v,l])=>`<button type="button" data-t="${v}" aria-pressed="${st.t===v}">${l}</button>`).join('');
+    const es=[...new Set(all.filter(c=>!st.t||c.t===st.t).map(c=>c.esp))].sort((a,b)=>a-b);if(st.e!==''&&!es.includes(+st.e))st.e='';
+    ce.innerHTML=`<button type="button" data-e="" aria-pressed="${st.e===''}">Toda espessura</button>`+es.map(e=>`<button type="button" data-e="${e}" aria-pressed="${String(st.e)===String(e)}">${String(e).replace('.',',')}mm</button>`).join('');
+    const ws=nz(q.value).split(/\s+/).filter(Boolean);
+    const li=all.filter(c=>(!st.t||c.t===st.t)&&(st.e===''||c.esp===+st.e)&&ws.every(w=>nz(c.c+' '+c.n).includes(w))).sort((a,b)=>a.t.localeCompare(b.t)||a.esp-b.esp||a.n.localeCompare(b.n));
+    L.innerHTML=li.length?li.map(c=>`<button type="button" class="pki${st.sel===c.c?' on':''}" data-c="${c.c}">${esc(shortN(c))}<small>${c.c} · ${esc(c.t)} ${String(c.esp).replace('.',',')}mm · ${esc(brl(c.m2))}/m²</small></button>`).join(''):'<div class="acn">Nenhum produto com esse filtro</div>';
+    const sc=CAT[st.sel];S.textContent=sc?`Selecionado: ${sc.c} · ${sc.n}`:'Toque num produto para selecionar';};
+  const pick=c=>{st.sel=c;const x=CAT[c];hid.value=x?`${x.c} · ${x.n}`:'';hid.dispatchEvent(new Event('input'));hid.dispatchEvent(new Event('change'));draw()};
+  q.addEventListener('input',draw);
+  root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t!==undefined){st.t=b.dataset.t;st.e='';draw()}else if(b.dataset.e!==undefined){st.e=b.dataset.e;draw()}else if(b.dataset.c){pick(+b.dataset.c)}});
+  return{reset(t='',e='',sel=0){st.t=TIPOS.some(([v])=>v===t)?t:'';st.e=e===''?'':String(e);q.value='';st.sel=0;hid.value='';if(sel&&CAT[sel])pick(sel);else{hid.dispatchEvent(new Event('input'));draw()}L.scrollTop=0;
+    const on=L.querySelector('.pki.on');if(on)on.scrollIntoView({block:'nearest'})}}}
+const pkN=picker($('#pkN'),$('#nMp')),pkM=picker($('#pkM'),$('#mpI'));
+ac($('#q'),ws=>{const g=new Map(),out=[];
+  for(const r of rows){if(r.st==='u'&&!showUsed)continue;const lab=[tN(r.t),r.cor,r.marca,r.esp+'mm'].filter(Boolean).join(' · ');
+    const h=nz(lab+' '+(r.mp||'')+' '+(mpOf(r)?.n||''));if(ws.every(w=>h.includes(w))){const o=g.get(lab)||{n:0,lab};o.n++;g.set(lab,o)}
+    if(ws.every(w=>nz(code(r)).includes(w)))out.push({t:code(r),s:`${r.w} × ${r.h} cm · ${lab}`,v:code(r)})}
+  return [...[...g.values()].sort((a,b)=>b.n-a.n).map(o=>({t:o.lab,s:`${o.n} retalho${o.n===1?'':'s'}`,v:o.lab.replace(/ · /g,' ')})),...out.slice(0,25)]},
+  it=>{$('#q').value=it.v;render();$('#q').blur()});
+const QRURL=window.GRANDA_RET?location.origin+'/retalhos/':'https://claude.ai/artifact/MXmRUG3c5FZEbPmkrGR23K';
+const findCode=t=>{t=String(t||'').trim();const h=t.includes('#')?t.split('#').pop():t;const c=decodeURIComponent(h).toUpperCase();return rows.find(r=>code(r).toUpperCase()===c)};
+let pendHash=null;
+const fromHash=()=>{const h=location.hash.slice(1);if(!h||h==='historico')return;if(!rows.length){pendHash=h;return}pendHash=null;const r=findCode(h);if(r)openPiece(r.id);else{$('#scanE').textContent=`Etiqueta ${h} não encontrada no estoque.`}};
+window.addEventListener('hashchange',fromHash);
+const fotoScan=()=>{$('#scanF').value='';$('#scanF').click()};
+let camSt=null,camOn=false;
+const camStop=()=>{camOn=false;if(camSt){camSt.getTracks().forEach(t=>t.stop());camSt=null}$('#ovCam').classList.remove('on')};
+$('#bScan').onclick=async()=>{$('#scanE').textContent='';
+  if(!window.GRANDA_RET||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fotoScan();
+  try{await loadJs('jsqr.js');camSt=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(x){return fotoScan()}
+  const v=$('#camV');v.srcObject=camSt;await v.play().catch(()=>{});$('#ovCam').classList.add('on');camOn=true;
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+  const tick=()=>{if(!camOn)return;if(v.videoWidth){const sc=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*sc|0;c.height=v.videoHeight*sc|0;x.drawImage(v,0,0,c.width,c.height);
+    const res=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'dontInvert'});
+    if(res&&res.data){const r=findCode(res.data);if(r){camStop();openPiece(r.id);if(r.st==='u')$('#pErr').textContent='Este retalho já foi baixado.';return}$('#camE').textContent='Etiqueta não encontrada: '+res.data.split('#').pop()}}
+    requestAnimationFrame(tick)};tick()};
+$('#scanF').addEventListener('change',async()=>{const f=$('#scanF').files[0];if(!f)return;$('#scanE').textContent='Lendo QR Code…';$('#scanE').style.color='var(--mut)';
+  try{await loadJs('jsqr.js');const bmp=await createImageBitmap(f);let res=null;
+    for(const mx of [1600,1000,2400]){const sc=Math.min(1,mx/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+      const x=c.getContext('2d');x.drawImage(bmp,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);res=jsQR(d.data,c.width,c.height,{inversionAttempts:'attemptBoth'});if(res)break}
+    $('#scanE').style.color='';
+    if(!res){$('#scanE').textContent='Não consegui ler o QR Code. Tire a foto mais perto e com boa luz.';return}
+    const r=findCode(res.data);if(!r){$('#scanE').textContent='Etiqueta não encontrada no estoque: '+res.data.split('#').pop();return}
+    $('#scanE').textContent='';if(r.st==='u'){openPiece(r.id);$('#pErr').textContent='Este retalho já foi baixado.';return}openPiece(r.id)}
+  catch(x){$('#scanE').style.color='';$('#scanE').textContent='Não foi possível ler a foto.'}});
+const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector(`script[data-s="${src}"]`))return ok();const t=document.createElement('script');t.src=src;t.dataset.s=src;t.onload=ok;t.onerror=()=>no(new Error('lib'));document.head.appendChild(t)});
+let logoData=null;
+const getLogo=()=>logoData||(logoData=new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4){const g=d.data[i]*.3+d.data[i+1]*.59+d.data[i+2]*.11<200?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=g}x.putImageData(d,0,0);ok({u:c.toDataURL('image/png'),r:c.width/c.height})};im.onerror=()=>ok(null);im.src='logo.png'}));
+const pdfTxt=t=>String(t).normalize('NFC').replace(/²/g,'2');
+async function makeLabels(list,size,bar){
+  await loadJs('jspdf.js');if(bar==='bar')await loadJs('jsbarcode.js');if(bar==='qr')await loadJs('qrgen.js');
+  const [W,H]=size.split('x').map(Number),k=Math.min(W/80,H/50),pad=2.5*k+0.5,logo=await getLogo();
+  const doc=new window.jspdf.jsPDF({orientation:W>H?'landscape':'portrait',unit:'mm',format:[W,H]});
+  list.forEach((r,i)=>{if(i)doc.addPage([W,H],W>H?'landscape':'portrait');
+    const lh=7*k;if(logo)doc.addImage(logo.u,'PNG',pad,pad,lh*logo.r,lh);
+    doc.setFont('helvetica','bold');let fs=13*k;doc.setFontSize(fs);while(fs>7*k&&doc.getTextWidth(code(r))>W-2*pad-(logo?lh*logo.r:0)-3){fs-=0.5;doc.setFontSize(fs)}doc.text(code(r),W-pad,pad+5*k,{align:'right'});
+    const qs=bar==='qr'?Math.min(H-pad*2-lh-3*k,W*0.36):0,tw=W-2*pad-(qs?qs+2.5*k:0);
+    if(qs){const q=qrcode(0,'M');q.addData(QRURL+'#'+code(r));q.make();const n=q.getModuleCount(),m=qs/n,x0=W-pad-qs,y0=H-pad-qs;doc.setFillColor(0,0,0);
+      for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(q.isDark(a,b))doc.rect(x0+b*m,y0+a*m,m+0.01,m+0.01,'F')}
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5*k);
+    const mat=doc.splitTextToSize(pdfTxt([tN(r.t),r.cor,r.marca].filter(Boolean).join(' · ')+(r.mp?`  ·  MP ${r.mp}`:'')),qs?tw:W-2*pad).slice(0,2);
+    let y=pad+lh+4.2*k;doc.text(mat,pad,y);y+=mat.length*3.6*k+0.4;
+    doc.setFont('helvetica','bold');let ms=26*k;doc.setFontSize(ms);const med=pdfTxt(`${r.w} × ${r.h} cm`);while(ms>12*k&&doc.getTextWidth(med)>(qs?tw:W-2*pad-14*k)){ms-=0.5;doc.setFontSize(ms)}doc.text(med,pad,y+7.5*k);
+    doc.setFontSize(12*k);if(qs)doc.text(pdfTxt(String(r.esp).replace('.',',')+' mm'),pad,y+14*k);else doc.text(pdfTxt(String(r.esp).replace('.',',')+' mm'),W-pad,y+7.5*k,{align:'right'});
+    const by=H-pad-9*k;
+    if(bar==='bar'){const c=document.createElement('canvas');try{JsBarcode(c,code(r),{format:'CODE128',displayValue:false,margin:0,height:60,width:2});doc.setFont('helvetica','normal');doc.setFontSize(8*k);const dw=doc.getTextWidth(pdfTxt('Entrada '+br(r.cr)));doc.addImage(c.toDataURL('image/png'),'PNG',pad,by,W-2*pad-dw-3,9*k)}catch(x){}}
+    doc.setFont('helvetica','normal');doc.setFontSize(8*k);if(qs)doc.text(pdfTxt('Entrada '+br(r.cr)),pad,H-pad);else doc.text(pdfTxt('Entrada '+br(r.cr)),W-pad,H-pad,{align:'right'});
+  });
+  return doc.output('arraybuffer');
+}
+$('#fLbl').addEventListener('submit',async e=>{e.preventDefault();
+  const m=$('#lbS').value,size=$('#lbT').value,bar=$('#lbB').value;
+  const ids=m==='sel'?[...sel]:m==='vis'?visIds:rows.filter(r=>r.st!=='u').map(r=>r.id);
+  const list=rows.filter(r=>ids.includes(r.id)).sort((a,b)=>code(a).localeCompare(code(b)));
+  if(!list.length){$('#lbErr').textContent='Nenhum retalho para imprimir.';return}
+  const b=$('#lbGo');b.disabled=true;b.textContent='Gerando…';
+  try{pvFrom='#ovLbl';pvBuf=await makeLabels(list,size,bar);pvName=`etiquetas-retalhos-${size}mm-${today()}.pdf`;
+    close();$('#pvT').textContent=`${list.length} etiqueta${list.length===1?'':'s'} · ${size.replace('x',' × ')} mm`;$('#pvErr').textContent='';$('#pvL').innerHTML='<p class="msg">Montando visualização…</p>';open('#ovPv');
+    await showPdf(pvBuf.slice(0))}
+  catch(x){$('#lbErr').textContent='Não foi possível gerar o PDF.';$('#pvL').innerHTML='<p class="msg">Não foi possível mostrar a visualização, mas o PDF pode ser baixado.</p>'}
+  finally{b.disabled=false;b.textContent='Visualizar etiquetas'}
+});
+let pvBuf=null,pvName='';
+async function showPdf(buf){
+  await loadJs('pdf.js');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc='pdf.worker.js';
+  const pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise,box=$('#pvL');box.innerHTML='';
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),cw=Math.min(box.clientWidth||320,360),sc=cw/v0.width*(window.devicePixelRatio||1),v=pg.getViewport({scale:sc});
+    const c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.style.width=cw+'px';box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
+}
+$('#pvDl').onclick=async()=>{if(!pvBuf)return;const dl=await claude.use('downloads');
+  if(!dl){$('#pvErr').textContent='Este aparelho não permite baixar arquivos daqui. Abra no computador.';return}
+  try{await dl.save({filename:pvName,data:pvBuf.slice(0)});$('#pvErr').textContent='PDF salvo. Abra e imprima na térmica em tamanho real (100%).'}
+  catch(x){const c=x&&x.code;$('#pvErr').textContent=c==='declined'?'Download cancelado.':c==='host_unavailable'?'Este app não salva arquivos. Abra o sistema no navegador ou no computador.':c==='rate_limited'?'Aguarde um instante e tente de novo.':'Não foi possível baixar.'}};
+const openMp=ids=>{mpIds=ids;const rs=rows.filter(r=>ids.includes(r.id)),r=rs[0];if(!r)return;
+  $('#mpS').textContent=`${rs.length} retalho${rs.length===1?'':'s'} · ${[tN(r.t),r.cor,r.marca,r.esp+'mm'].filter(Boolean).join(' · ')}`;
+  $('#mpH').textContent='O valor será recalculado pelo produto escolhido.';$('#mpAp').checked=false;$('#mpErr').textContent='';close();open('#ovMp');pkM.reset(r.t,r.esp,rs.every(x=>x.mp===r.mp)?r.mp:0)};
+$('#mpI').addEventListener('input',()=>{const c=CAT[parseInt($('#mpI').value)],rs=rows.filter(r=>mpIds.includes(r.id)&&r.st!=='u');
+  $('#mpH').textContent=c?`${brl(c.m2)}/m² · ${rs.length} disponíve${rs.length===1?"l passa":"is passam"} a valer ${brl(rs.reduce((s,r)=>s+r.w*r.h/1e4*c.m2,0))}`:'O valor será recalculado pelo produto escolhido.'});
+$('#fMp').addEventListener('submit',async e=>{e.preventDefault();const c=CAT[parseInt($('#mpI').value)];
+  if(!c){$('#mpErr').textContent='Escolha um produto da lista.';return}
+  const ap=$('#mpAp').checked,n=mpIds.length;
+  if(!await ask('Vincular ao produto?',`${n} retalho${n===1?'':'s'} → ${c.c} · ${c.n}`+(ap?' (como semelhante)':''),'Vincular'))return;
+  try{for(const id of mpIds)await db.collection('retalhos').doc(id).update({mp:c.c,ap});close()}
+  catch(x){$('#mpErr').textContent='Não foi possível salvar.'}});
+let wk=0;
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const wkRange=o=>{const d=new Date();d.setHours(12);const dw=(d.getDay()+6)%7;d.setDate(d.getDate()-dw+o*7);const e=new Date(d);e.setDate(d.getDate()+6);return[ymd(d),ymd(e)]};
+const relRows=()=>{const[a,b]=wkRange(wk);return rows.filter(r=>r.st==='u'&&r.bx>=a&&r.bx<=b).sort((x,y)=>(x.obs||'~').localeCompare(y.obs||'~')||x.bx.localeCompare(y.bx))};
+const vbx=r=>r.vb||val(r),matL=r=>[tN(r.t),r.cor,r.marca,String(r.esp).replace('.',',')+'mm'].filter(Boolean).join(' · ');
+function relDraw(){const[a,b]=wkRange(wk),L=relRows();
+  $('#wkT').textContent=`${br(a)} a ${br(b)}`+(wk===0?' (esta semana)':'');$('#wkN').disabled=wk>=0;
+  const m2=L.reduce((s,r)=>s+r.w*r.h,0)/1e4,v=L.reduce((s,r)=>s+vbx(r),0),pend=L.filter(r=>!r.lp).length;
+  $('#rSum').innerHTML=`<div><b>${L.length}</b><span>retalhos usados</span></div><div><b>${esc(m2.toLocaleString('pt-BR',{maximumFractionDigits:2}))} m²</b><span>área</span></div><div><b style="color:#0a7a3d">${esc(brl(v))}</b><span>economizado</span></div><div><b style="color:${pend?'var(--pink)':'#0a7a3d'}">${pend}</b><span>falta lançar no pedido</span></div>`;
+  const g=new Map();for(const r of L){const k=r.obs||'Sem pedido informado';(g.get(k)||g.set(k,[]).get(k)).push(r)}
+  $('#rL').innerHTML=L.length?[...g].map(([k,rs])=>`<div class="rgrp"><div class="rgh">${esc(k)}<span>${esc(brl(rs.reduce((s,r)=>s+vbx(r),0)))}</span></div>
+    <table class="rt"><thead><tr><th>Data</th><th>Código</th><th>Material</th><th>MP</th><th>Medida</th><th>Valor</th><th>Pedido</th></tr></thead><tbody>${rs.map(r=>`<tr>
+    <td>${esc(br(r.bx))}</td><td>${esc(code(r))}</td><td>${esc(matL(r))}</td><td>${r.mp?esc(String(r.mp)):'—'}</td><td class="n">${esc(r.w+' × '+r.h)}</td><td class="n">${esc(brl(vbx(r)))}</td>
+    <td><button type="button" class="lp${r.lp?' on':''}" data-lp="${esc(r.id)}">${r.lp?'✓ Lançado':'Lançar'}</button></td></tr>`).join('')}</tbody></table></div>`).join('')
+    :'<p class="msg">Nenhuma baixa nesta semana.</p>';
+  const mp=new Map();for(const r of L){const k=r.mp||0;const o=mp.get(k)||{m2:0,v:0,n:0};o.m2+=r.w*r.h/1e4;o.v+=vbx(r);o.n++;mp.set(k,o)}
+  $('#rMp').innerHTML=[...mp].map(([k,o])=>`<li><b>${k?esc(k+' · '+(CAT[k]?.n||'')):'Sem matéria-prima'}</b> — ${o.n} retalho${o.n===1?'':'s'} · ${esc(o.m2.toLocaleString('pt-BR',{maximumFractionDigits:2}))} m² · ${esc(brl(o.v))}</li>`).join('')||'<li>—</li>';
+  $('#rAll').disabled=!pend;
+}
+$('#bRel').onclick=()=>{wk=0;$('#rErr').textContent='';relDraw();open('#ovRel')};
+$('#wkP').onclick=()=>{wk--;relDraw()};$('#wkN').onclick=()=>{if(wk<0){wk++;relDraw()}};
+$('#rL').addEventListener('click',async e=>{const b=e.target.closest('[data-lp]');if(!b)return;const r=rows.find(x=>x.id===b.dataset.lp);if(!r)return;
+  if(!await ask(r.lp?'Desmarcar lançamento?':'Marcar como lançado?',`${code(r)} · ${r.obs||'sem pedido'}`+(r.lp?' — volta para “falta lançar”.':' — baixa já feita no pedido original.'),r.lp?'Desmarcar':'Marcar lançado'))return;
+  try{await db.collection('retalhos').doc(r.id).update({lp:!r.lp})}catch(x){$('#rErr').textContent='Não foi possível salvar.'}});
+$('#rAll').onclick=async()=>{const L=relRows().filter(r=>!r.lp);if(!L.length)return;
+  if(!await ask('Marcar todos como lançados?',`${L.length} retalho${L.length===1?'':'s'} desta semana serão marcados como lançados no pedido.`,'Marcar todos'))return;
+  try{for(const r of L)await db.collection('retalhos').doc(r.id).update({lp:true})}catch(x){$('#rErr').textContent='Não foi possível salvar.'}};
+$('#rCsv').onclick=async()=>{const L=relRows(),[a,b]=wkRange(wk);if(!L.length){$('#rErr').textContent='Nenhuma baixa nesta semana.';return}
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"',n=v=>v.toFixed(2).replace('.',',');
+  const csv='\ufeff'+['Data;Pedido/OS;Código;Tipo;Cor;Marca;Espessura (mm);Cód. MP;Matéria-prima;Largura (cm);Altura (cm);m²;Valor (R$);Lançado no pedido',
+    ...L.map(r=>[br(r.bx),q(r.obs||''),r.cd||code(r),tN(r.t),q(r.cor),q(r.marca),String(r.esp).replace('.',','),r.mp||'',q(CAT[r.mp]?.n||''),r.w,r.h,n(r.w*r.h/1e4),n(vbx(r)),r.lp?'Sim':'Não'].join(';'))].join('\r\n');
+  const dl=await claude.use('downloads');if(!dl){$('#rErr').textContent='Este aparelho não permite baixar arquivos daqui.';return}
+  try{await dl.save({filename:`baixas-retalhos-${a}-a-${b}.csv`,data:csv})}catch(x){$('#rErr').textContent=x&&x.code==='declined'?'Download cancelado.':'Não foi possível baixar.'}};
+async function relPdf(){await loadJs('jspdf.js');const L=relRows(),[a,b]=wkRange(wk);
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=210,M=12;let y=M;
+  const hdr=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(26,64,157);doc.text(pdfTxt('Setor de Cortes Granda — Baixas de retalhos'),M,y+5);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(90);doc.text(pdfTxt(`Semana de ${br(a)} a ${br(b)} · emitido em ${br(today())}`),M,y+11);y+=17;doc.setTextColor(0)};
+  hdr();
+  const v=L.reduce((s,r)=>s+vbx(r),0),m2=L.reduce((s,r)=>s+r.w*r.h,0)/1e4;
+  doc.setFontSize(10);doc.text(pdfTxt(`${L.length} retalhos · ${m2.toLocaleString('pt-BR',{maximumFractionDigits:2})} m² · ${brl(v)} · ${L.filter(r=>!r.lp).length} falta lançar`),M,y);y+=7;
+  const cols=[[M,'Data'],[M+18,'Código'],[M+56,'Material'],[M+120,'MP'],[M+134,'Medida'],[M+170,'Valor'],[W-M,'Lanç.']];
+  const th=()=>{doc.setFont('helvetica','bold');doc.setFontSize(8.5);cols.forEach(([x,t],i)=>doc.text(t,x,y,i>=5?{align:'right'}:{}));y+=1.5;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=4;doc.setFont('helvetica','normal')};
+  const brk=h=>{if(y+h>287){doc.addPage();y=M;hdr();th()}};
+  const g=new Map();for(const r of L){const k=r.obs||'Sem pedido informado';(g.get(k)||g.set(k,[]).get(k)).push(r)}
+  for(const [k,rs] of g){brk(14);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(26,64,157);doc.text(pdfTxt(k),M,y+2);doc.setTextColor(230,0,126);doc.text(pdfTxt(brl(rs.reduce((s,r)=>s+vbx(r),0))),W-M,y+2,{align:'right'});doc.setTextColor(0);y+=7;th();
+    for(const r of rs){const mt=doc.splitTextToSize(pdfTxt(matL(r)),62);brk(mt.length*3.8+2);doc.setFontSize(8.5);
+      doc.text(br(r.bx),M,y);doc.text(code(r),M+18,y);doc.text(mt,M+56,y);doc.text(String(r.mp||'—'),M+120,y);doc.text(pdfTxt(r.w+' × '+r.h),M+134,y);
+      doc.text(pdfTxt(brl(vbx(r))),M+170,y,{align:'right'});doc.text(r.lp?'Sim':'—',W-M,y,{align:'right'});y+=mt.length*3.8+2}
+    y+=3}
+  const mp=new Map();for(const r of L){const k=r.mp||0;const o=mp.get(k)||{m2:0,v:0,n:0};o.m2+=r.w*r.h/1e4;o.v+=vbx(r);o.n++;mp.set(k,o)}
+  brk(12);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(pdfTxt('Total por matéria-prima'),M,y+2);y+=7;doc.setFont('helvetica','normal');doc.setFontSize(8.5);
+  for(const [k,o] of mp){const t=doc.splitTextToSize(pdfTxt(`${k?k+' · '+(CAT[k]?.n||''):'Sem matéria-prima'} — ${o.n} retalho(s) · ${o.m2.toLocaleString('pt-BR',{maximumFractionDigits:2})} m² · ${brl(o.v)}`),W-2*M);brk(t.length*3.8+1);doc.text(t,M,y);y+=t.length*3.8+1.5}
+  return doc.output('arraybuffer')}
+$('#rPdf').onclick=async()=>{if(!relRows().length){$('#rErr').textContent='Nenhuma baixa nesta semana.';return}const[a,b]=wkRange(wk);
+  try{pvBuf=await relPdf();pvName=`relatorio-baixas-retalhos-${a}-a-${b}.pdf`;pvFrom='#ovRel';close();$('#pvT').textContent=`Relatório da semana ${br(a)} a ${br(b)}`;$('#pvErr').textContent='';$('#pvL').innerHTML='<p class="msg">Montando visualização…</p>';open('#ovPv');await showPdf(pvBuf.slice(0))}
+  catch(x){$('#pvL').innerHTML='<p class="msg">Não foi possível mostrar a visualização, mas o PDF pode ser baixado.</p>'}};
+let pvFrom='#ovLbl';
+$('#camX').onclick=camStop;$('#camFoto').onclick=()=>{camStop();fotoScan()};
+if(window.GRANDA_RET){const f=document.createElement('footer');f.className='band';f.style.cssText='border-top:1px solid var(--ln);padding-bottom:110px;display:flex;gap:10px;flex-wrap:wrap';
+  f.innerHTML='<button type="button" id="gSair">Sair deste aparelho</button><button type="button" id="gSenha">Trocar senha do setor</button><a href="/" style="align-self:center;margin-left:auto;color:var(--blu)">Ir para Fichas de Produção</a>';
+  document.body.appendChild(f);$('#gSair').onclick=()=>GRANDA_RET.sair();$('#gSenha').onclick=()=>GRANDA_RET.senha()}
+$('#pvBack').onclick=()=>{close();if(pvFrom==='#ovRel')relDraw();open(pvFrom)};
+$('#pDel').onclick=async()=>{
+  if(!cur||!await ask('Excluir retalho?',`${cur.w} × ${cur.h} cm será apagado do sistema. Isso não pode ser desfeito.`,'Excluir',true))return;
+  try{await db.collection('retalhos').doc(cur.id).delete();close()}catch(x){$('#pErr').textContent='Não foi possível excluir.'}
+};
+
+chips();selUI();if(location.hash)pendHash=location.hash.slice(1);
+try{const a=JSON.parse($('#catData').textContent);for(const c of a)CAT[c.c]=c;}catch(x){}
+(async()=>{
+  db=await claude.use('db');
+  if(!db){$('#msg').textContent='Entre na sua conta para ver o estoque.';return}
+  const t=setTimeout(()=>{$('#msg').textContent='O estoque ainda não respondeu. Verifique a conexão.'},10000);
+  db.collection('retalhos').onSnapshot(s=>{
+    if(!s.metadata||!s.metadata.fromCache)clearTimeout(t);
+    rows=s.docs.map(d=>{const x=d.data();return{id:d.id,t:String(x.t||''),cor:String(x.cor||''),marca:String(x.marca||''),esp:+x.esp||0,w:+x.w||0,h:+x.h||0,st:x.st==='u'?'u':'d',cr:String(x.cr||''),bx:String(x.bx||''),obs:String(x.obs||''),cd:String(x.cd||''),mp:+x.mp||0,ap:!!x.ap,vb:+x.vb||0,lp:!!x.lp}});
+    chips();lists();filters();render();hist();if($('#ovRel').classList.contains('on'))relDraw();if(pendHash)fromHash();
+  },err=>{clearTimeout(t);$('#msg').textContent='Erro ao carregar o estoque.'});
+})();
+}
+</script>
+</body></html>

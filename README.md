@@ -5,3 +5,9 @@
 - Dados ficam no Netlify Blobs do próprio site (stores `granda-db`, `granda-arquivos`, `granda-config`).
 
 Deploy: conectar este repositório ao projeto `granda-ajustes` na Netlify (build automático a cada atualização).
+
+## Retalhos (Setor de Cortes) — `/retalhos/`
+- `retalhos-src/` — fonte do sistema de retalhos (`index.html` + bibliotecas) e `shim-ret.js` (banco/downloads pelo servidor).
+- `node build-retalhos.mjs` gera `public/retalhos/`.
+- Acesso separado: senha própria do setor (cookie `granda_ret`). A senha da Granda entra como administrador e é a única que cria/troca a senha do setor.
+- Servidor: `functions/api/ret-login.ts`, `functions/api/ret-db.ts` (só a coleção `retalhos` no D1). Estoque inicial em `functions/_lib/ret-semente.ts`.
