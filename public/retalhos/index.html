@@ -29,8 +29,7 @@
       if(criar||trocar){m.style.color='#0a7a3d';m.textContent='Senha do setor salva.';setTimeout(()=>{d.remove();logado()},900);return}
       if(j.admin&&!j.temSenha){tela('criar');return}
       location.reload()}}
-  window.addEventListener('DOMContentLoaded',async()=>{try{const r=await fetch('/api/ret-login');const j=await r.json().catch(()=>({}));
-    if(r.ok){if(j.admin&&!j.temSenha)tela('criar');else logado()}else tela('entrar')}catch(e){tela('entrar')}});
+  logado(); // sem senha
   // ---------- banco ----------
   const ouvintes=new Set();const atualizaTodos=()=>ouvintes.forEach(f=>f());
   const snap=(id,data)=>({id,exists:data!=null,data:()=>data});
@@ -640,8 +639,8 @@ $('#rPdf').onclick=async()=>{if(!relRows().length){$('#rErr').textContent='Nenhu
 let pvFrom='#ovLbl';
 $('#camX').onclick=camStop;$('#camFoto').onclick=()=>{camStop();fotoScan()};
 if(window.GRANDA_RET){const f=document.createElement('footer');f.className='band';f.style.cssText='border-top:1px solid var(--ln);padding-bottom:110px;display:flex;gap:10px;flex-wrap:wrap';
-  f.innerHTML='<button type="button" id="gSair">Sair deste aparelho</button><button type="button" id="gSenha">Trocar senha do setor</button><a href="/" style="align-self:center;margin-left:auto;color:var(--blu)">Ir para Fichas de Produção</a>';
-  document.body.appendChild(f);$('#gSair').onclick=()=>GRANDA_RET.sair();$('#gSenha').onclick=()=>GRANDA_RET.senha()}
+  f.innerHTML='<a href="/" style="color:var(--blu)">Ir para Fichas de Produção</a>';
+  document.body.appendChild(f)}
 $('#pvBack').onclick=()=>{close();if(pvFrom==='#ovRel')relDraw();open(pvFrom)};
 $('#pDel').onclick=async()=>{
   if(!cur||!await ask('Excluir retalho?',`${cur.w} × ${cur.h} cm será apagado do sistema. Isso não pode ser desfeito.`,'Excluir',true))return;

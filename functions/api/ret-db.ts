@@ -1,12 +1,11 @@
 // banco dos Retalhos: só a coleção "retalhos", com o acesso separado do setor
-import { Env, prepara, semBanco, avisoBanco, negado } from "../_lib/auth";
-import { autorizadoRet } from "../_lib/ret";
+import { Env, prepara, semBanco, avisoBanco } from "../_lib/auth";
 import { SEMENTE } from "../_lib/ret-semente";
 const COL = "retalhos";
 const idOk = (s: string | null) => !!s && /^[A-Za-z0-9_\-.]{1,120}$/.test(s);
 export const onRequest: PagesFunction<Env> = async ({ request: req, env }) => {
   if (semBanco(env)) return avisoBanco();
-  if (!(await autorizadoRet(req, env))) return negado();
+  // sem senha: o sistema de retalhos é aberto para quem tiver o endereço (pedido do Guilherme, 06/12/2026)
   await prepara(env);
   const u = new URL(req.url), id = u.searchParams.get("id");
   if (u.searchParams.get("importar") === "1" && req.method === "POST") {

@@ -588,8 +588,8 @@ $('#rPdf').onclick=async()=>{if(!relRows().length){$('#rErr').textContent='Nenhu
 let pvFrom='#ovLbl';
 $('#camX').onclick=camStop;$('#camFoto').onclick=()=>{camStop();fotoScan()};
 if(window.GRANDA_RET){const f=document.createElement('footer');f.className='band';f.style.cssText='border-top:1px solid var(--ln);padding-bottom:110px;display:flex;gap:10px;flex-wrap:wrap';
-  f.innerHTML='<button type="button" id="gSair">Sair deste aparelho</button><button type="button" id="gSenha">Trocar senha do setor</button><a href="/" style="align-self:center;margin-left:auto;color:var(--blu)">Ir para Fichas de Produção</a>';
-  document.body.appendChild(f);$('#gSair').onclick=()=>GRANDA_RET.sair();$('#gSenha').onclick=()=>GRANDA_RET.senha()}
+  f.innerHTML='<a href="/" style="color:var(--blu)">Ir para Fichas de Produção</a>';
+  document.body.appendChild(f)}
 $('#pvBack').onclick=()=>{close();if(pvFrom==='#ovRel')relDraw();open(pvFrom)};
 $('#pDel').onclick=async()=>{
   if(!cur||!await ask('Excluir retalho?',`${cur.w} × ${cur.h} cm será apagado do sistema. Isso não pode ser desfeito.`,'Excluir',true))return;

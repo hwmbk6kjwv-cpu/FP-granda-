@@ -26,8 +26,7 @@
       if(criar||trocar){m.style.color='#0a7a3d';m.textContent='Senha do setor salva.';setTimeout(()=>{d.remove();logado()},900);return}
       if(j.admin&&!j.temSenha){tela('criar');return}
       location.reload()}}
-  window.addEventListener('DOMContentLoaded',async()=>{try{const r=await fetch('/api/ret-login');const j=await r.json().catch(()=>({}));
-    if(r.ok){if(j.admin&&!j.temSenha)tela('criar');else logado()}else tela('entrar')}catch(e){tela('entrar')}});
+  logado(); // sem senha
   // ---------- banco ----------
   const ouvintes=new Set();const atualizaTodos=()=>ouvintes.forEach(f=>f());
   const snap=(id,data)=>({id,exists:data!=null,data:()=>data});
