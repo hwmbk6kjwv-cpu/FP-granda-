@@ -1435,7 +1435,8 @@ function acrPecaUnica(polys,larg=20){if(!polys||polys.length<2)return polys;
 function suavFundo(polys,raio,artC){if(!polys||!polys.length)return polys;const run=(p,d)=>{const co=new ClipperLib.ClipperOffset(2,0.05*S);co.AddPaths(p,ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const o=[];co.Execute(o,d*S);return o};
   let o=run(run(toC(polys),10),-10);if(!o.length)o=toC(polys);let g=fromC(o);
   // tira os "dentes" (pontas finas que sobram do desenho): abre com raio grande e só aceita se continuar cobrindo as letras e não separar peças
-  if(artC&&artC.length){try{const A=q=>q.reduce((a,p)=>a+Math.abs(ClipperLib.Clipper.Area(p)),0);const cnt=q=>q.filter(p=>ClipperLib.Clipper.Orientation(p)===ClipperLib.Clipper.Orientation(o[0])).length;
+  if(artC&&artC.length){try{{const op=run(run(artC,-2.5),2.5);if(op.length)artC=op}// linhas finas (contorno/traço do desenho) não precisam ficar cobertas
+    const A=q=>q.reduce((a,p)=>a+Math.abs(ClipperLib.Clipper.Area(p)),0);const cnt=q=>q.filter(p=>ClipperLib.Clipper.Orientation(p)===ClipperLib.Clipper.Orientation(o[0])).length;
     for(const R of [40,30,20]){const h=run(run(o,-R),R);if(!h.length||cnt(h)!==cnt(o))continue;const c=new ClipperLib.Clipper();c.AddPaths(artC,ClipperLib.PolyType.ptSubject,true);c.AddPaths(h,ClipperLib.PolyType.ptClip,true);const d=[];c.Execute(ClipperLib.ClipType.ctDifference,d,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);
       if(A(d)<=A(artC)*0.004){g=fromC(h);break}}}catch(e){console.error('dente do fundo',e)}}
   return arredExt(g,raio>0?raio:4)}
