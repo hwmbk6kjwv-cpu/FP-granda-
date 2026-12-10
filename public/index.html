@@ -1121,12 +1121,13 @@ function renderLeds(){setTimeout(renderLedW,0);renderChapa();renderCaixa();
   const lp=t&&pagesOf(t).find(p=>p.tipo==='led');const L={...LED_DEF,...(lp&&lp.led||{})};
   $('#ledGap').placeholder='Padrão do tipo: '+f0(L.gap);$('#ledMarg').placeholder='Padrão do tipo: '+f0(L.margem);
   if(!t){$('#ledPick').innerHTML='<p class="note">Escolha o tipo primeiro.</p>';return}
+  if(typeof MC!=='undefined'&&MC&&MC.on&&MC.grupos&&MC.grupos.length){selLed=MC.grupos[0].led;$('#ledPick').innerHTML='<p class="note" style="color:#6741d9;font-weight:600;margin:0">LED já escolhido por cor do PDF (logo abaixo do arquivo).</p>';return}
   const leds=t.leds&&t.leds.length?(t.leds.includes(LED_VERM)?t.leds:t.leds.concat([LED_VERM])):LED_ALL;
   if(!leds.includes(selLed))selLed=null;
   $('#ledPick').innerHTML=leds.map(l=>`<button data-led="${l}" class="${l===selLed?'sel':''}"><span class="sw" style="background:${LED_COLOR[l]||'#eee'}"></span><b>${ledNome(l)}</b></button>`).join('');
 }
 function renderLogo(){const lg=empresa.logo||GRANDA_LOGO;const p=$('#logoPrev');p.style.backgroundImage=`url('${lg}')`;p.textContent='';const h=$('#hdrLogo');if(h)h.src=lg}
-$('#typePick').onclick=e=>{const b=e.target.closest('.type');if(!b)return;selType=b.dataset.id;renderTypes();resetOut()};
+$('#typePick').onclick=e=>{const b=e.target.closest('.type');if(!b)return;selType=b.dataset.id;renderTypes();resetOut();try{if(MC&&MC.on)mcUI()}catch(er){}};
 function ledEhFita(){const t=types.find(x=>x.id===selType);const pg=t&&pagesOf(t).find(p=>p.tipo==='led');const v=(document.getElementById('ledTipo')||{}).value;return v==='fita'||(v!=='mod'&&!!(pg&&pg.led&&pg.led.fita))}
 function renderLedW(){const t=types.find(x=>x.id===selType);const pg=t&&pagesOf(t).find(p=>p.tipo==='led');const box=$('#ledWPick');if(!box)return;if(!pg){box.innerHTML='<span class="note">Este tipo não tem LED.</span>';return}if(ledEhFita()){box.innerHTML='<span class="note">Fita LED zig-zag: 10 W por metro (não tem escolha de potência por módulo).</span>';return}const def=(pg.led&&pg.led.watts)||1.2;const v=selLedW;
   box.innerHTML=[0.72,1.2].map(w=>`<button data-lw="${w}" type="button" class="${Math.abs(w-v)<1e-6?'sel':''}"><span class="sw" style="background:${LED_COLOR[selLed]||'#eee'};opacity:${w<1?0.6:1}"></span><b>${String(w).replace('.',',')} W</b>${Math.abs(w-def)<1e-6?'<small style="display:block;font-size:11px;color:var(--mute)">padrão</small>':''}</button>`).join('')}
@@ -1431,8 +1432,13 @@ function acrPecaUnica(polys,larg=20){if(!polys||polys.length<2)return polys;
   return fromC(ClipperLib.Clipper.CleanPolygons(out,0.05*S))}
 
 // fundo das letras: nunca deixa canto vivo — fecha os cantos internos (+r, −r) e arredonda os externos (raio escolhido ou 4 mm)
-function suavFundo(polys,raio){if(!polys||!polys.length)return polys;const run=(p,d)=>{const co=new ClipperLib.ClipperOffset(2,0.05*S);co.AddPaths(p,ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const o=[];co.Execute(o,d*S);return o};
-  let o=run(run(toC(polys),10),-10);if(!o.length)o=toC(polys);const g=fromC(o);return arredExt(g,raio>0?raio:4)}
+function suavFundo(polys,raio,artC){if(!polys||!polys.length)return polys;const run=(p,d)=>{const co=new ClipperLib.ClipperOffset(2,0.05*S);co.AddPaths(p,ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const o=[];co.Execute(o,d*S);return o};
+  let o=run(run(toC(polys),10),-10);if(!o.length)o=toC(polys);let g=fromC(o);
+  // tira os "dentes" (pontas finas que sobram do desenho): abre com raio grande e só aceita se continuar cobrindo as letras e não separar peças
+  if(artC&&artC.length){try{const A=q=>q.reduce((a,p)=>a+Math.abs(ClipperLib.Clipper.Area(p)),0);const cnt=q=>q.filter(p=>ClipperLib.Clipper.Orientation(p)===ClipperLib.Clipper.Orientation(o[0])).length;
+    for(const R of [40,30,20]){const h=run(run(o,-R),R);if(!h.length||cnt(h)!==cnt(o))continue;const c=new ClipperLib.Clipper();c.AddPaths(artC,ClipperLib.PolyType.ptSubject,true);c.AddPaths(h,ClipperLib.PolyType.ptClip,true);const d=[];c.Execute(ClipperLib.ClipType.ctDifference,d,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);
+      if(A(d)<=A(artC)*0.004){g=fromC(h);break}}}catch(e){console.error('dente do fundo',e)}}
+  return arredExt(g,raio>0?raio:4)}
 // arredonda só os cantos externos (convexos) com raio r: abre (−r) e fecha (+r) com junção redonda
 function arredExt(polys,r){if(!(r>0)||!polys||!polys.length)return polys;const run=(p,d)=>{const co=new ClipperLib.ClipperOffset(2,0.05*S);co.AddPaths(p,ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const o=[];co.Execute(o,d*S);return o};
   const out=run(run(toC(polys),-r),r);return out.length?fromC(out):polys}
@@ -2143,10 +2149,13 @@ function l3dMostra(d){if(typeof planaSel==='function'&&planaSel()){l3dPrevia();r
   if(!l3vInit()){$('#l3dInfo').textContent='Visualizador 3D indisponível neste aparelho.';return}l3vMonta()}
 function l3dGrupo3D(R,o){o=Object.assign({acr:true,corte:false,exp:false},o||{});const cor=l3dCor()[0];
   const g=new THREE.Group();const hex=R.corHex?new THREE.Color(R.corHex).getHex():({BRANCO:0xf1f3f5,PRETO:0x2b2b2b,CINZA:0x868e96,AZUL:0x1c7ed6,VERMELHO:0xe03131,LARANJA:0xf76707,'BRANCO TRANSLÚCIDO':0xf8f9fa}[cor]||0xf1f3f5);const tr=R.corHex?!!R.transp:/TRANSL/.test(cor);
-  const mP=new THREE.MeshLambertMaterial({color:hex,side:THREE.DoubleSide,...(tr?{transparent:true,opacity:0.72}:{})});const ACMf=l3dACM();const mA=ACMf?new THREE.MeshLambertMaterial({color:new THREE.Color(l3dAcmCfg().hex).getHex(),side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:typeof acrCfg==='function'&&acrTemFrente()?new THREE.Color(acrCfg().hex3d).getHex():0xffc9de,transparent:true,opacity:0.55,depthWrite:false,side:THREE.DoubleSide});
+  let mP=new THREE.MeshLambertMaterial({color:hex,side:THREE.DoubleSide,...(tr?{transparent:true,opacity:0.72}:{})});const ACMf=l3dACM();let mA=ACMf?new THREE.MeshLambertMaterial({color:new THREE.Color(l3dAcmCfg().hex).getHex(),side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:typeof acrCfg==='function'&&acrTemFrente()?new THREE.Color(acrCfg().hex3d).getHex():0xffc9de,transparent:true,opacity:0.55,depthWrite:false,side:THREE.DoubleSide});
   const lm=new THREE.LineBasicMaterial({color:0x222222,transparent:true,opacity:0.35});const GX=o.exp?Math.max(40,R.H*0.9):0;
   const all=bbox(R.Ls.flatMap(x=>x.ps));const ox=(all.x0+all.x1)/2,oy=(all.y0+all.y1)/2;
-  R.Ls.forEach(L=>{let slabs=L.slabs;
+  // PDF com várias cores: cada letra com o filamento e o acrílico da sua cor
+  const MCM=(typeof MC!=='undefined'&&MC&&MC.on&&MC.grupos&&MC.grupos.length>1)?MC.grupos.map(G=>({mP:new THREE.MeshLambertMaterial({color:new THREE.Color(MC_FIL_HEX[G.fil||cor]||'#f1f3f5').getHex(),side:THREE.DoubleSide,...(/TRANSL/.test(G.fil||'')?{transparent:true,opacity:0.72}:{})}),mA:ACMf?mA:new THREE.MeshLambertMaterial({color:new THREE.Color((BOLD_ACR.find(x=>x[0]===G.acr)||[0,0,'#ffc9de'])[2]).getHex(),transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide})})):null;
+  const mP0=mP,mA0=mA;
+  R.Ls.forEach(L=>{let slabs=L.slabs;if(MCM){const gi=L._mc!=null?L._mc:(L._mc=mcGrupoDe(L.ps));mP=MCM[gi].mP;mA=MCM[gi].mA}else{mP=mP0;mA=mA0}
     if(o.corte){ // corte: mostra só a metade de baixo da letra para ver o perfil da parede
       const yc=(L.bb.y0+L.bb.y1)/2;const clip=[[{X:Math.round((L.bb.x0-10)*S),Y:Math.round((L.bb.y0-10)*S)},{X:Math.round((L.bb.x1+10)*S),Y:Math.round((L.bb.y0-10)*S)},{X:Math.round((L.bb.x1+10)*S),Y:Math.round(yc*S)},{X:Math.round((L.bb.x0-10)*S),Y:Math.round(yc*S)}]];
       slabs=slabs.map(sl=>({...sl,regs:sl.regs.flatMap(r=>{const c=new ClipperLib.Clipper();c.AddPaths(r,ClipperLib.PolyType.ptSubject,true);c.AddPaths(clip,ClipperLib.PolyType.ptClip,true);const tr=new ClipperLib.PolyTree();c.Execute(ClipperLib.ClipType.ctIntersection,tr,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);const o=[];const w=n=>{for(const ch of n.Childs()){if(!ch.IsHole()){o.push([ch.Contour(),...ch.Childs().map(h=>h.Contour())]);ch.Childs().forEach(h=>w(h))}}};w(tr);return o})}))}
@@ -2160,14 +2169,15 @@ function l3dGrupo3D(R,o){o=Object.assign({acr:true,corte:false,exp:false},o||{})
     if(o.acr&&!o.corte&&L.acr&&!l3dFrImp()){const Hp=L.Hp||R.H;const GA=GX*nv.acr;const acr=L.acrBI?[{z0:Hp-L3D_BI.rebaixo+GA,z1:Hp+GA,regs:l3dDiff(toC(L.acrBI),[])},{z0:Hp+GA,z1:Hp+L3D_BI.lab+GA,regs:l3dDiff(L.rr||L.r,[])}]:[{z0:R.H-(ACMf?L3D_ACM.es:L3D.face)+GA,z1:R.H+GA,regs:l3dDiff(toC(L.acr),[])}];const ga=l3vGeo(l3dTris(acr,ox,oy));g.add(new THREE.Mesh(ga,mA))}});
   // acrílico transparente no fundo (+20 mm do desenho)
   if(l3dAcrF()&&!o.corte){try{const es=l3dAcrF();const co=new ClipperLib.ClipperOffset(10,0.005*S);co.AddPaths(toC(R.Ls.flatMap(x=>x.ps)),ClipperLib.JoinType.jtMiter,ClipperLib.EndType.etClosedPolygon);let o=[];const FC=fundoCfg();co.Execute(o,FC.borda*S);
-    const ar=q=>ClipperLib.Clipper.Area(q);const mx=o.reduce((m,q)=>Math.abs(ar(q))>Math.abs(ar(m))?q:m,o[0]);o=o.filter(q=>Math.sign(ar(q))===Math.sign(ar(mx)));if(FC.junta)o=toC(acrPecaUnica(fromC(o)));o=toC(suavFundo(fromC(o),FC.raio));
+    const ar=q=>ClipperLib.Clipper.Area(q);const mx=o.reduce((m,q)=>Math.abs(ar(q))>Math.abs(ar(m))?q:m,o[0]);o=o.filter(q=>Math.sign(ar(q))===Math.sign(ar(mx)));if(FC.junta)o=toC(acrPecaUnica(fromC(o)));o=toC(suavFundo(fromC(o),FC.raio,toC(R.Ls.flatMap(x=>x.ps))));
     const pl=[{z0:-es,z1:0,regs:l3dDiff(o,[])}];const gp=l3vGeo(l3dTris(pl,ox,oy));g.add(new THREE.Mesh(gp,((FC.mat==='ACM'||FC.pint||!/CRISTAL/.test(FC.cor))?new THREE.MeshLambertMaterial({color:new THREE.Color(FC.hex||'#ced4da'),side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:0xa5d8ff,transparent:true,opacity:0.35,depthWrite:false,side:THREE.DoubleSide}))));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(gp,25),lm))}catch(e){console.error('acrílico fundo 3D',e)}}
   {const LI=o.ledInfo;if(LI&&((LI.fitas&&LI.fitas.length)||(LI.mods&&LI.mods.length))){const aceso=o.led!==false;const hx=l3dKelvin(+(String(typeof selLed!=='undefined'?selLed:'6500').match(/\d+/)||[6500])[0]);
     const mLed=aceso?new THREE.MeshBasicMaterial({color:new THREE.Color(hx)}):new THREE.MeshLambertMaterial({color:0x868e96});const mFita=new THREE.MeshLambertMaterial({color:0xadb5bd});
     const z=ACMf?(o.exp?-Math.max(40,R.H*0.9)*0.9:R.H-(l3dFrImp()?L3D_FACEIMP:L3D_ACM.es)-(LI.fitas&&LI.fitas.length?3:5)):(l3dFundo()?L3D.fundo:0)+(l3dPvc()?L3D.pvc:0)+(l3dCapa()?L3D.capa:0)+(o.exp?(l3dCapa()&&l3dSep()?(R.H+Math.max(40,R.H*0.9)*0.6):Math.max(40,R.H*0.9)*(l3dCapa()?2:l3dPvc()?1:0)):0); // vista explodida: o LED vai junto da peça onde fica (capa branca, senão PVC, senão a própria letra)
     const lmL=new THREE.LineBasicMaterial({color:0x495057});const add=(regs,z0,z1,mat,ed)=>{if(!regs.length)return;const ge=l3vGeo(l3dTris([{z0,z1,regs}],ox,oy));g.add(new THREE.Mesh(ge,mat));if(ed)g.add(new THREE.LineSegments(new THREE.EdgesGeometry(ge,25),lmL))};
     (LI.fitas||[]).forEach(f=>l3dFitaZig(add,f.linhas,z,mFita,mLed));
-    (LI.mods||[]).forEach(m=>{if(m.rect)add(l3dDiff(toC([m.rect]),[]),z,z+5,new THREE.MeshLambertMaterial({color:0xe9ecef}))});
+    const mcL=(typeof MC!=='undefined'&&MC&&MC.on&&MC.grupos&&MC.grupos.length>1)?MC.grupos.map(G=>new THREE.MeshBasicMaterial({color:new THREE.Color(l3dKelvin(G.led))})):null;
+    (LI.mods||[]).forEach(m=>{if(m.rect)add(l3dDiff(toC([m.rect]),[]),z,z+5,mcL&&aceso?mcL[mcGrupoPt(m.rect.reduce((a,q)=>a+q[0],0)/m.rect.length,m.rect.reduce((a,q)=>a+q[1],0)/m.rect.length)]:new THREE.MeshLambertMaterial({color:0xe9ecef}))});
 }}
   // frente ACM: barras roscadas 3/16" nos espaçadores
   if(ACMf&&!o.corte){const af=l3dAfast();const GXe=o.exp?Math.max(40,R.H*0.9):0;const pcB=l3dBarraPc();const pad=70;const wq=[[all.x0-pad,all.y0-pad],[all.x1+pad,all.y0-pad],[all.x1+pad,all.y1+pad],[all.x0-pad,all.y1+pad]];
@@ -2303,7 +2313,7 @@ function l3dGrupoCaixa(R,o0){const o=Object.assign({acr:true,led:true,corte:fals
     const u=m.u||[1,0],n=Math.max(1,R.modN||3),Lm=R.modL||60;for(let k=0;k<n;k++){const f=(k+0.5)/n-0.5;const cx=m.c[0]+u[0]*Lm*f,cy=m.c[1]+u[1]*Lm*f,s=4;const q=[[cx-s,cy-s],[cx+s,cy-s],[cx+s,cy+s],[cx-s,cy+s]];add(l3dDiff(toC([q]),[]),zLed+5,zLed+8,mLed,false)}});
   {const mFita=new THREE.MeshLambertMaterial({color:0xadb5bd});R.fitas.forEach(f=>l3dFitaZig(add,f.linhas,R.halo?G+H-2:zLed,mFita,mLed))}
   if(l3dAcrF()&&!o.corte){try{const es=l3dAcrF();const FC=fundoCfg();const co=new ClipperLib.ClipperOffset(10,0.005*S);co.AddPaths(toC(R.Ls.flatMap(x=>x.ps)),ClipperLib.JoinType.jtMiter,ClipperLib.EndType.etClosedPolygon);let q=[];co.Execute(q,FC.borda*S);
-    const ar=p=>ClipperLib.Clipper.Area(p);const mx=q.reduce((m,p)=>Math.abs(ar(p))>Math.abs(ar(m))?p:m,q[0]);q=q.filter(p=>Math.sign(ar(p))===Math.sign(ar(mx)));if(FC.junta)q=toC(acrPecaUnica(fromC(q)));q=toC(suavFundo(fromC(q),FC.raio));
+    const ar=p=>ClipperLib.Clipper.Area(p);const mx=q.reduce((m,p)=>Math.abs(ar(p))>Math.abs(ar(m))?p:m,q[0]);q=q.filter(p=>Math.sign(ar(p))===Math.sign(ar(mx)));if(FC.junta)q=toC(acrPecaUnica(fromC(q)));q=toC(suavFundo(fromC(q),FC.raio,toC(R.Ls.flatMap(x=>x.ps))));
     const dz=o.exp?dzP*2:0;add(l3dDiff(q,[]),dz-es,dz,(FC.mat==='ACM'||FC.pint||!/CRISTAL/.test(FC.cor))?new THREE.MeshLambertMaterial({color:new THREE.Color(FC.hex||'#ced4da'),side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:0xa5d8ff,transparent:true,opacity:0.35,depthWrite:false,side:THREE.DoubleSide}),true)}catch(e){console.error('fundo 3D',e)}}
   return{g,all,avisos,acrPos,pts:o.pts||[]}}
 function l3vMontaCaixa(R){if(L3V.grp){L3V.scene.remove(L3V.grp);L3V.grp.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
@@ -2649,22 +2659,32 @@ let MC=null,MC_ESC=0;
 function mcCores(paths){const c={};(paths||[]).forEach(p=>{if(p.fill)c[p.fill]=(c[p.fill]||0)+1});return Object.keys(c)}
 function mcHexRGB(h){const v=parseInt(String(h).replace('#','').padEnd(6,'0').slice(0,6),16);return[v>>16&255,v>>8&255,v&255]}
 function mcAcrPerto(h){const a=mcHexRGB(h);let best=BOLD_ACR[0],bd=1e9;BOLD_ACR.forEach(x=>{const b=mcHexRGB(x[2]);const d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=x}});return best[0]}
+const MC_FIL_HEX={BRANCO:'#f1f3f5',PRETO:'#2b2b2b',CINZA:'#868e96',AZUL:'#1c7ed6',VERMELHO:'#e03131',LARANJA:'#f76707','BRANCO TRANSLÚCIDO':'#f8f9fa'};
+function mcFilPerto(h){const a=mcHexRGB(h);let best='BRANCO',bd=1e9;Object.entries(MC_FIL_HEX).forEach(([n,x])=>{if(/TRANSL/.test(n))return;const b=mcHexRGB(x);const d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=n}});return best}
+const mcImp3d=()=>{const t=typeof types!=='undefined'&&types.find(x=>x.id===selType);return !!(t&&pagesOf(t).some(p=>p.tipo==='imp3d'))};
+// em qual cor do PDF cada letra (ou ponto) está: compara com as formas de cada cor na escala da FP
+function mcGeo(){if(!MC||!MC.on||!src||!src.paths)return null;const b0=bbox(src.polys),lr=num($('#largReal').value),k=lr>0&&b0.w>0?lr/b0.w:1;const key=k+'|'+src.name;if(MC._g&&MC._g.key===key)return MC._g.g;
+  const hexes=MC.grupos.map(g=>g.hex);const g=MC.grupos.map((G,i)=>{const ps=src.paths.filter(p=>p.fill===G.hex||(i===0&&!hexes.includes(p.fill)));return ps.length?unionEO(flattenPaths(ps,k,0.3)):[]});Object.defineProperty(MC,'_g',{value:{key,g},enumerable:false,configurable:true,writable:true});return g}
+function mcGrupoDe(ps){const G=mcGeo();if(!G)return 0;let best=0,ba=-1;const C=toC(ps);G.forEach((gp,i)=>{if(!gp.length)return;const c=new ClipperLib.Clipper();c.AddPaths(C,ClipperLib.PolyType.ptSubject,true);c.AddPaths(gp,ClipperLib.PolyType.ptClip,true);const o=[];c.Execute(ClipperLib.ClipType.ctIntersection,o,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);const a=o.reduce((s,p)=>s+Math.abs(ClipperLib.Clipper.Area(p)),0);if(a>ba){ba=a;best=i}});return best}
+function mcGrupoPt(x,y){const G=mcGeo();if(!G)return 0;const P={X:Math.round(x*S),Y:Math.round(y*S)};for(let i=0;i<G.length;i++){let n=0;G[i].forEach(p=>{if(ClipperLib.Clipper.PointInPolygon(P,p)!==0)n++});if(n%2===1)return i}return 0}
 function mcEhVermelho(h){const[r,g,b]=mcHexRGB(h);return r>150&&g<90&&b<90}
 function mcPergunta(cs){const box=$('#mcBox');box.hidden=false;
   box.innerHTML=`<b style="color:#6741d9">Este PDF tem ${cs.length} cores</b> <span style="display:inline-flex;gap:4px;vertical-align:middle">${cs.map(h=>`<span style="width:18px;height:18px;border-radius:4px;background:${h};border:1px solid #0003;display:inline-block"></span>`).join('')}</span>
   <div class="note" style="margin:6px 0">Quer manter as cores originais? Cada cor vira um grupo de letras com o seu acrílico e o seu LED (RM, folhas e arquivos separados por cor).</div>
   <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pink sm" id="mcSim">Sim, manter as ${cs.length} cores</button><button type="button" class="btn ghost sm" id="mcNao">Não, uma cor só</button></div>`;
-  $('#mcSim').onclick=()=>{MC={on:true,grupos:cs.map((h,i)=>({hex:h,acr:i===0&&$('#acrCor').value?$('#acrCor').value:mcAcrPerto(h),led:mcEhVermelho(h)?LED_VERM:(selLed||6500)}))};mcUI();resetOut()};
+  $('#mcSim').onclick=()=>{MC={on:true,grupos:cs.map((h,i)=>({hex:h,acr:i===0&&$('#acrCor').value?$('#acrCor').value:mcAcrPerto(h),led:mcEhVermelho(h)?LED_VERM:(selLed||6500),fil:i===0&&$('#l3dCor')&&$('#l3dCor').value?$('#l3dCor').value:mcFilPerto(h)}))};mcUI();resetOut()};
   $('#mcNao').onclick=()=>{MC={on:false};mcUI();resetOut()}}
-function mcUI(){const box=$('#mcBox');if(!box)return;if(!MC||!src){box.hidden=true;box.innerHTML='';return}
+function mcUI(){setTimeout(()=>{try{acrUI();renderLeds();updateBtn()}catch(e){}},0);const box=$('#mcBox');if(!box)return;if(!MC||!src){box.hidden=true;box.innerHTML='';return}
   if(!MC.on){const cs=mcCores(src.paths);box.hidden=cs.length<2;box.innerHTML=cs.length<2?'':`<span class="note" style="margin:0">PDF com ${cs.length} cores — usando uma cor só. <a href="#" id="mcReabre" style="color:var(--pink)">Separar por cor</a></span>`;const a=$('#mcReabre');if(a)a.onclick=e=>{e.preventDefault();mcPergunta(cs)};return}
   box.hidden=false;const nomeA=c=>(BOLD_ACR.find(x=>x[0]===c)||[])[1]||c;
   box.innerHTML=`<b style="color:#6741d9">Cores do PDF — cada uma com seu acrílico e LED</b> <a href="#" id="mcDesliga" style="font-size:12px;color:var(--pink);margin-left:6px">usar uma cor só</a>`+MC.grupos.map((g,i)=>`<div style="margin-top:8px;padding:8px;border:1px solid #e5dbff;border-radius:8px;background:#fff">
     <div style="display:flex;gap:8px;align-items:center"><span style="width:22px;height:22px;border-radius:5px;background:${g.hex};border:1px solid #0003"></span><b>Cor ${i+1}</b><span class="note" style="margin:0">no PDF: ${g.hex}</span></div>
     <label class="f" style="margin-top:6px">Acrílico (Bold 4 mm)</label><select data-mca="${i}">${BOLD_ACR.map(x=>`<option value="${esc(x[0])}"${x[0]===g.acr?' selected':''}>${esc(x[1])}</option>`).join('')}</select>
+    ${mcImp3d()?`<label class="f" style="margin-top:6px">Filamento (impressão 3D)</label><select data-mcf="${i}">${L3D_CORES.map(c=>`<option value="${esc(c[0])}"${c[0]===(g.fil||'BRANCO')?' selected':''}>${esc(c[0])}</option>`).join('')}</select>`:''}
     <label class="f" style="margin-top:6px">LED</label><div class="leds">${LED_ALL.map(k=>`<button type="button" data-mcl="${i}" data-k="${k}" class="${+g.led===k?'sel':''}"><span class="sw" style="background:${LED_COLOR[k]||'#eee'}"></span><b>${ledNome(k)}</b></button>`).join('')}</div></div>`).join('');
   $('#mcDesliga').onclick=e=>{e.preventDefault();MC={on:false};mcUI();resetOut()};
   box.querySelectorAll('[data-mca]').forEach(el=>el.onchange=()=>{MC.grupos[+el.dataset.mca].acr=el.value;resetOut()});
+  box.querySelectorAll('[data-mcf]').forEach(el=>el.onchange=()=>{MC.grupos[+el.dataset.mcf].fil=el.value;resetOut()});
   box.querySelectorAll('[data-mcl]').forEach(el=>el.onclick=()=>{MC.grupos[+el.dataset.mcl].led=+el.dataset.k;mcUI();resetOut()})}
 function mcSomaRM(lista){const rows=new Map(),pi=new Map();const n=v=>+String(v).replace(',','.')||0;
   lista.forEach(R=>{if(!R)return;(R.rows||[]).forEach(x=>{const k=x.cod!=null?'c'+x.cod:'d'+x.desc;const o=rows.get(k);if(o){o.q=Math.round((n(o.q)+n(x.q))*1000)/1000;o.tot=(o.tot||0)+(x.tot||0)}else rows.set(k,{...x})});
@@ -2672,18 +2692,18 @@ function mcSomaRM(lista){const rows=new Map(),pi=new Map();const n=v=>+String(v)
   return{rows:[...rows.values()],pi:[...pi.values()]}}
 // monta a FP: uma vez com todas as letras (instalação/expedição/3D) e uma vez por cor (router, LED, etc.); RM e PI somadas
 function buildDoc(){if(!MC||!MC.on||!src||!src.paths||!MC.grupos||MC.grupos.length<2)return buildDoc0();
-  const sv={src,selLed,acr:$('#acrCor').value,desc:$('#descItem').value,foot:FOOT_SKIP};const base=sv.desc.trim()||'LETRA CAIXA';
+  const sv={src,selLed,acr:$('#acrCor').value,fil:$('#l3dCor')?$('#l3dCor').value:'',desc:$('#descItem').value,foot:FOOT_SKIP};const setFil=v=>{if($('#l3dCor')&&v!=null)$('#l3dCor').value=v};const base=sv.desc.trim()||'LETRA CAIXA';
   try{FOOT_SKIP=true;const b0=bbox(src.polys),lr=num($('#largReal').value);MC_ESC=lr>0&&b0.w>0?lr/b0.w:1;
-    const g0=MC.grupos[0];selLed=g0.led;$('#acrCor').value=g0.acr;rmUlt=null;const full=buildDoc0();const Rfull=rmUlt;
+    const g0=MC.grupos[0];selLed=g0.led;$('#acrCor').value=g0.acr;setFil(g0.fil||sv.fil);rmUlt=null;const full=buildDoc0();const Rfull=rmUlt;
     const subs=[],Rs=[];const hexes=MC.grupos.map(g=>g.hex);
     MC.grupos.forEach((g,i)=>{const ps=src.paths.filter(p=>p.fill===g.hex||(i===0&&!hexes.includes(p.fill)));if(!ps.length)return;
-      src={...sv.src,paths:ps,polys:flattenPaths(ps,1,0.05)};selLed=g.led;$('#acrCor').value=g.acr;const nm=(BOLD_ACR.find(x=>x[0]===g.acr)||[])[1]||g.acr;
-      $('#descItem').value=`${base} — COR ${i+1}: ${nm} / LED ${ledNome(g.led)}`;rmUlt=null;const d=buildDoc0();subs.push({...d,grupo:i,nomeCor:nm});Rs.push(rmUlt);src=sv.src});
+      src={...sv.src,paths:ps,polys:flattenPaths(ps,1,0.05)};selLed=g.led;$('#acrCor').value=g.acr;setFil(g.fil||sv.fil);const nm=(BOLD_ACR.find(x=>x[0]===g.acr)||[])[1]||g.acr;
+      $('#descItem').value=`${base} — COR ${i+1}: ${nm}${mcImp3d()?' / PETG '+(g.fil||sv.fil||'BRANCO'):''} / LED ${ledNome(g.led)}`;rmUlt=null;const d=buildDoc0();subs.push({...d,grupo:i,nomeCor:nm});Rs.push(rmUlt);src=sv.src});
     // só a router (acrílico) e a elétrica (LED) mudam por cor; o resto sai uma vez, com todas as letras
-    const porCor=st=>st==='ROUTER'||st==='ELÉTRICA',fim=['RM','PI','EXPEDIÇÃO'];const pages=[];
+    const porCor=st=>st==='ROUTER'||st==='ELÉTRICA'||st==='IMPRESSÃO 3D',fim=['RM','PI','EXPEDIÇÃO'];const pages=[];
     full.pages.forEach(P=>{if(!porCor(P._setor)&&!fim.includes(P._setor))pages.push(P)});
     {const k=pages.findIndex(P=>P._setor!=='LETRA CAIXA'&&P._setor!=='GERAL');const ins=[];subs.forEach(d=>d.pages.forEach(P=>{if(porCor(P._setor))ins.push(P)}));pages.splice(k<0?pages.length:k,0,...ins)}
-    const reCor=/ACR[ÍI]LICO|LED|FONTE|REATOR|CABO FLEX/i;const Ms=mcSomaRM(Rs);const rowsF=(Rfull&&Rfull.rows||[]).filter(x=>!reCor.test(x.desc||''));const M={rows:rowsF.concat(Ms.rows.filter(x=>reCor.test(x.desc||''))),pi:(Rfull&&Rfull.pi)||Ms.pi};
+    const reCor=/ACR[ÍI]LICO|LED|FONTE|REATOR|CABO FLEX|PETG|FILAMENTO/i;const Ms=mcSomaRM(Rs);const rowsF=(Rfull&&Rfull.rows||[]).filter(x=>!reCor.test(x.desc||''));const M={rows:rowsF.concat(Ms.rows.filter(x=>reCor.test(x.desc||''))),pi:(Rfull&&Rfull.pi)||Ms.pi};
     const ctx=full.ctx,prod=(Rfull&&Rfull.prod)||{nome:base};
     try{folhasMaterial(ctx,prod,M.rows).forEach(P=>pages.push(P));if(M.pi.length)folhasPI(ctx,prod,M.pi).forEach(P=>pages.push(P))}catch(e){console.error('RM por cor',e)}
     full.pages.filter(P=>P._setor==='EXPEDIÇÃO').forEach(P=>pages.push(P));
@@ -2691,7 +2711,7 @@ function buildDoc(){if(!MC||!MC.on||!src||!src.paths||!MC.grupos||MC.grupos.leng
     FOOT_SKIP=sv.foot;if(!FOOT_SKIP){numeraSetores(pages);pages.forEach((P,i)=>footer(P,ctx,i+1,pages.length))}
     const li=subs.reduce((a,d)=>{const L=d.ledInfo;if(!L)return a;if(!a)return{...L,mods:[...(L.mods||[])],letters:[...(L.letters||[])]};a.mods=a.mods.concat(L.mods||[]);a.letters=a.letters.concat(L.letters||[]);a.watts=(a.watts||0)+(L.watts||0);return a},null);
     return{...full,pages,subs,ledInfo:full.ledInfo||li,mc:true}}
-  finally{src=sv.src;selLed=sv.selLed;$('#acrCor').value=sv.acr;$('#descItem').value=sv.desc;FOOT_SKIP=sv.foot;MC_ESC=0}}
+  finally{src=sv.src;selLed=sv.selLed;$('#acrCor').value=sv.acr;setFil(sv.fil);$('#descItem').value=sv.desc;FOOT_SKIP=sv.foot;MC_ESC=0}}
 function buildDoc0(){
   const t=types.find(x=>x.id===selType);
   let b=bbox(src.polys);
@@ -2836,7 +2856,7 @@ function buildDoc0(){
       legend(P,pg,[{cor:'#e03131',legenda:`Contorno base`,offset:Pp.base,polys:R.boundary},...(soFita?[{cor:'#f08c00',legenda:'Fita LED zig-zag 5 mm (na linha elétrica)',offset:0,polys:[1],noOff:true}]:[{cor:'#000000',legenda:`Módulo LED ${f0(Pp.larg)}x${f0(Pp.alt)} mm — ${Pp.watts}W`,offset:0,polys:[1],noOff:true},{cor:'#7a7a7a',legenda:'Fio entre módulos (zig-zag)',offset:0,polys:[1],noOff:true},{cor:'#1c7ed6',legenda:'Linha base (centro do traço)',offset:0,polys:[1],noOff:true}])]);
       pages.push(P);info.push({pg,lines:[],vec:[{color:'#e03131',polys:R.boundary},{color:'#000000',polys:R.mods.map(m=>m.rect)},...((R.fitas||[]).some(f=>f.aberta)?[{color:'#f08c00',aberto:true,polys:R.fitas.flatMap(f=>f.aberta?f.linhas:[])}]:[])]});return;
     }
-    const lines=(pg.linhas||[]).map(l=>{let polys=l.polysFix?l.polysFix:offset(l.base==='fechada'?fechaInternos(cpRaw,FRESA_R):cpRaw,l.offset,ladoDe(l));if(l.soExt){const ar=q=>{let A=0;for(let i=0;i<q.length;i++){const[a,b]=q[i],[c,d]=q[(i+1)%q.length];A+=a*d-c*b}return A/2};const mx=polys.reduce((m,q)=>Math.abs(ar(q))>Math.abs(ar(m))?q:m,polys[0]||[]);const sg=Math.sign(ar(mx));polys=polys.filter(q=>Math.sign(ar(q))===sg)}if(l.ponte)polys=acrPecaUnica(polys);if(l.soExt)polys=suavFundo(polys,l.raio);else if(l.raio>0)polys=arredExt(polys,l.raio);return{...l,polys}});
+    const lines=(pg.linhas||[]).map(l=>{let polys=l.polysFix?l.polysFix:offset(l.base==='fechada'?fechaInternos(cpRaw,FRESA_R):cpRaw,l.offset,ladoDe(l));if(l.soExt){const ar=q=>{let A=0;for(let i=0;i<q.length;i++){const[a,b]=q[i],[c,d]=q[(i+1)%q.length];A+=a*d-c*b}return A/2};const mx=polys.reduce((m,q)=>Math.abs(ar(q))>Math.abs(ar(m))?q:m,polys[0]||[]);const sg=Math.sign(ar(mx));polys=polys.filter(q=>Math.sign(ar(q))===sg)}if(l.ponte)polys=acrPecaUnica(polys);if(l.soExt)polys=suavFundo(polys,l.raio,cpRaw);else if(l.raio>0)polys=arredExt(polys,l.raio);return{...l,polys}});
     const P=[];frame(P,ctx,pg);
     P.push({t:'text',x:PW/2,y:30,s:pg.titulo||pg.material||'',size:4.2,color:'#000000',anchor:'middle'});
     if(lines.length)compLinha(P,lines.map(compDe),fresaR);
@@ -5443,7 +5463,7 @@ function matLetras(defs,regs,ledInfo,ctx,nests,nb,np,L){const N=[];const temLed=
     const lat=per*es/1e6,fr=plana?face/1e6:per*4/1e6;const pt=pint.partes||'frente_lateral';const A=pt==='frente'?fr:pt==='lateral'?lat:fr+lat;N.push(...needsTinta(A,pt==='frente'?'frente das letras de chapa':pt==='lateral'?'lateral das letras de chapa':(plana?'letras de chapa (frente + lateral)':'letras 3D: parte externa (lateral + borda da face)')))}
   else if(pint||areaGalv>0){const soLat=pint&&pint.partes==='lateral';N.push(...needsTinta(soLat?areaLat:areaGalv+areaLat,soLat?'lateral das letras':'letras (face + lateral)'))}
   if(temLed){const P=ledInfo.P||{};const wt=+P.watts||0.72;const verm=/VERMELHO/i.test(ctx.led||'');const t=String(ctx.led||'').match(/\d{4,5}/);const tk=verm?'VERMELHO':t?t[0]:'6500';const ws=String(wt).replace('.',',');
-    if(ledInfo.fitaM>0)N.push({k:`fitaled|${tk}`,desc:`Fita LED zig-zag 10 W/m 12 V ${tk}K`,q:Math.round(ledInfo.fitaM*100)/100,un:'m',uso:ledInfo.mods&&ledInfo.mods.length?'letras onde o módulo não cabe (linha interna, +10%)':'fita na linha elétrica de todas as letras (+10%)',busca:{must:['FITA LED FLEXIVEL ZIGZAG',verm?'VERMELH':`${tk}K`]}});
+    if(ledInfo.fitaM>0)N.push({k:`fitaled|${tk}`,desc:verm?'Fita LED zig-zag 10 W/m 12 V VERMELHA':`Fita LED zig-zag 10 W/m 12 V ${tk}K`,q:Math.round(ledInfo.fitaM*100)/100,un:'m',uso:ledInfo.mods&&ledInfo.mods.length?'letras onde o módulo não cabe (linha interna, +10%)':'fita na linha elétrica de todas as letras (+10%)',busca:{must:['FITA LED FLEXIVEL ZIGZAG',verm?'VERMELH':`${tk}K`]}});
     N.push({k:`led|${tk}|${wt}`,desc:verm?`Módulo LED VERMELHO ${ws} W 12 V`:`Módulo LED ${tk}K ${ws} W 12 V`,q:ledInfo.mods.length,un:'un',uso:'iluminação (configuração do sistema)',busca:verm?{must:['MODULO LED','VERMELHO'],want:['ARGIA']}:{must:['MODULO LED',`${tk}K`,[`${(+wt).toFixed(2)}W`,`${+wt}W`]],want:['3P','VINILSUL']}});
     const c={};(ledInfo.circ?ledInfo.circ.lista.map(x=>x.fonte):fontes(ledInfo.watts*LED_FOLGA)).forEach(w=>c[w]=(c[w]||0)+1);
     if(ctx&&ctx.reatUnico&&ctx.qtd>1){const tot=ledInfo.watts*LED_FOLGA;for(const k in c)delete c[k];fontes(tot*ctx.qtd).forEach(w=>c[w]=(c[w]||0)+1);
@@ -7205,7 +7225,8 @@ function acrCfg(){const s=acrSel();const ad=acrAdesivado()?acrAdObj():null;const
 function acrAplica(defs){if(!acrTemFrente())return defs;const C=acrCfg();return defs.map(p=>{if(p.setor!=='ROUTER'||p.fundoAcr||p.fundoPvc||p.comAplic||!/ACR/i.test((p.material||'')+' '+(p.titulo||'')))return p;
   const tit=String(p.titulo||'').replace(/ACR[ÍI]LICO\s*4\s*mm(\s+TRANSL[ÚU]CIDO(\s*\d+)?)?/i,`ACRÍLICO 4mm ${C.nome}`)+(C.ad?` — ADESIVADO ${C.adNome||'(COR A DEFINIR)'}`:'');
   return{...p,titulo:/ACR[ÍI]LICO\s*4/i.test(p.titulo||'')?tit:`${p.titulo} - ${C.nome}`,material:`ACRÍLICO ${C.nome}`,espessura:'4MM',cor:C.corTxt,...(C.ad?{textura:C.adTxt}:{}),acrHex:C.hex3d,acrSw:C.hex,adSw:C.ad?C.adHex:'',acrCod:C.cod,acrOutro:C.outro?C.nome:'',acrAd:C.ad?{sel:C.adSel}:null}})}
-function acrUI(){const box=$('#acrBox');if(!box)return;const on=acrTemFrente();box.hidden=!on;if(!on)return;const s=acrSel();const ad=acrAdesivado();
+function acrUI(){const box=$('#acrBox');if(!box)return;const on=acrTemFrente();box.hidden=!on;if(!on)return;
+  {const mc=typeof MC!=='undefined'&&MC&&MC.on;$('#acrCores').hidden=mc;const nt=$('#acrCores').nextElementSibling;if(nt)nt.hidden=mc;if(mc){$('#acrEsc').innerHTML='<b style="color:#6741d9">Cores do acrílico já escolhidas por cor do PDF</b> (logo abaixo do arquivo).';return}}const s=acrSel();const ad=acrAdesivado();
   const grp=[...new Set(BOLD_ACR.map(x=>x[3]))];
   $('#acrCores').innerHTML=grp.map(g=>`<div style="margin-top:6px"><div class="note" style="margin:0 0 3px;font-weight:700">${esc(g)}</div><div class="row" style="gap:5px;flex-wrap:wrap">${BOLD_ACR.filter(x=>x[3]===g).map(x=>`<button type="button" class="chip${x[0]===s.cod?' on':''}" data-acrc="${esc(x[0])}" style="display:inline-flex;gap:5px;align-items:center;padding:5px 9px;font-size:12px"><span style="width:15px;height:15px;border-radius:3px;background:${x[2]};border:1px solid #0003;display:inline-block"></span>${x[0]?`<b>${esc(x[0])}</b> `:''}${esc(x[0]?x[1].replace(' '+x[0],''):x[1]+' (padrão)')}</button>`).join('')}</div></div>`).join('')+`<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:8px">${s.outro?outroChip(s.nome,true,''):''}${outroBtn('acrFrente','Outro acrílico','Cor do acrílico (ex.: FUMÊ, LARANJA 2447)')}</div>`;
   $('#acrEsc').innerHTML=`Escolhido: <b>${esc(s.nome)}</b> — 4 mm${s.branco?' (branco é sempre translúcido)':''}`;
@@ -9507,7 +9528,7 @@ function fundoPrev(){const cv=$('#fdPrev'),inf=$('#fdPrevInfo');if(!cv)return;co
     const polys=src.paths?flattenPaths(src.paths,k,0.3):src.polys.map(p=>p.map(([x,y])=>[x*k,y*k]));const cp=unionEO(polys);
     const fr=FRESA_R;FRESA_R=0;let f=offset(cp,F.borda,'ext');FRESA_R=fr;
     const ar=q=>{let A=0;for(let i=0;i<q.length;i++){const[a,b2]=q[i],[c,d]=q[(i+1)%q.length];A+=a*d-c*b2}return A/2};const mx=f.reduce((m,q)=>Math.abs(ar(q))>Math.abs(ar(m))?q:m,f[0]||[]);const sg=Math.sign(ar(mx));f=f.filter(q=>Math.sign(ar(q))===sg);
-    if(F.junta)f=acrPecaUnica(f);f=suavFundo(f,F.raio);
+    if(F.junta)f=acrPecaUnica(f);f=suavFundo(f,F.raio,cp);
     const B=bbox(f.length?f:polys),pad=Math.max(B.w,B.h)*0.04,W=Math.max(320,Math.round(cv.parentElement.clientWidth||600))*2,sc=(W-2*pad*0)/(B.w+2*pad),H=Math.round((B.h+2*pad)*sc);
     cv.hidden=false;cv.width=W;cv.height=Math.min(H,W);const s2=Math.min(sc,cv.height/(B.h+2*pad));const ox=(W-(B.w)*s2)/2,oy=(cv.height-(B.h)*s2)/2;
     const g=cv.getContext('2d');g.clearRect(0,0,W,cv.height);const P=(arr)=>{g.beginPath();arr.forEach(p=>{p.forEach(([x,y],i)=>{const X=ox+(x-B.x0)*s2,Y=cv.height-(oy+(y-B.y0)*s2);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()})};
