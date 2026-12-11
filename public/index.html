@@ -1350,7 +1350,12 @@ let FRESA_R=1.5;
 // compensação: cantos externos continuam vivos (miter); os internos voltam a ser arredondados no raio da fresa
 // lado = por onde a fresa passa: 'ext' (por fora da linha: corte externo) arredonda os cantos negativos;
 // 'int' (por dentro: corte interno, rebaixo, desbaste) arredonda os cantos positivos; 'centro' não mexe.
-function offset(cpaths,mm,lado='ext'){
+// cache das operações pesadas (a prévia 3D repete as mesmas contas a cada clique)
+const MEMO=new Map();
+function cHash(cp){let h=0,g=7,n=0;const pt=q=>{const x=q.X!=null?q.X:q[0],y=q.Y!=null?q.Y:q[1];h=(Math.imul(h,31)+Math.round(x*1000))|0;g=(Math.imul(g,17)+Math.round(y*1000)^n)|0;n++};for(const p of cp||[]){h=(Math.imul(h,31)+p.length)|0;if(Array.isArray(p)&&p.length&&Array.isArray(p[0])&&Array.isArray(p[0][0]))p.forEach(r=>r.forEach(pt));else for(const q of p)pt(q)}return h+'.'+g+'.'+n}
+function memo(k,f){if(MEMO.has(k)){const v=MEMO.get(k);MEMO.delete(k);MEMO.set(k,v);return structuredClone(v)}const v=f();try{MEMO.set(k,structuredClone(v));if(MEMO.size>500)MEMO.delete(MEMO.keys().next().value)}catch(e){}return v}
+function offset(cpaths,mm,lado='ext'){return memo('of|'+mm+'|'+lado+'|'+FRESA_R+'|'+cHash(cpaths),()=>offset0(cpaths,mm,lado))}
+function offset0(cpaths,mm,lado='ext'){
   let out=cpaths;
   if(mm!==0){const co=new ClipperLib.ClipperOffset(10,0.005*S);co.AddPaths(cpaths,ClipperLib.JoinType.jtMiter,ClipperLib.EndType.etClosedPolygon);out=[];co.Execute(out,mm*S)}
   if(lado==='int')out=abreExternos(out,FRESA_R);else if(lado!=='centro')out=fechaInternos(out,FRESA_R);
@@ -1370,7 +1375,8 @@ function ladoDe(l){if(l.lado)return l.lado;const t=(l.legenda||'').toUpperCase()
 
 // Cantos internos arredondados no raio da fresa; cantos externos ficam vivos.
 // Fechamento morfológico: expande r e volta r (arco fino para não "chanfrar" os externos).
-function fechaInternos(cpaths,r){
+function fechaInternos(cpaths,r){if(!(r>0))return cpaths;return memo('fi|'+r+'|'+cHash(cpaths),()=>fechaInternos0(cpaths,r))}
+function fechaInternos0(cpaths,r){
   if(!(r>0))return cpaths;
   const run=(paths,d)=>{const co=new ClipperLib.ClipperOffset(2,0.005*S);co.AddPaths(paths,ClipperLib.JoinType.jtRound,ClipperLib.EndType.etClosedPolygon);const o=[];co.Execute(o,d*S);return o};
   const out=run(run(cpaths,r),-r);
@@ -1783,7 +1789,8 @@ function rdp(pts,eps){if(pts.length<3)return pts;const a=pts[0],b=pts[pts.length
 function resample(pts,step){if(pts.length<2)return pts;const out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.max(1,Math.round(L/step));for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}return out}
 function chainLen(p){let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s}
 const ledKey=b=>`${Math.round((b.x0+b.x1)/2)}_${Math.round((b.y0+b.y1)/2)}`;
-function distributeLED(cp,Pin){
+function distributeLED(cp,Pin){let k=null;try{k='dl|'+JSON.stringify(Pin)+'|'+JSON.stringify(typeof LED_DEF!=='undefined'?LED_DEF:0)+'|'+cHash(cp)}catch(e){}return k?memo(k,()=>distributeLED0(cp,Pin)):distributeLED0(cp,Pin)}
+function distributeLED0(cp,Pin){
   const P={...LED_DEF,...Pin};
   const zw=P.larg*Math.sin((P.zig||0)*Math.PI/180)+P.alt; // largura ocupada pelo zig-zag
   P.margem=Math.max(P.margem,zw/2+8);P.fileiras=Math.max(P.fileiras,zw+15);
@@ -2165,7 +2172,7 @@ function l3dGrupo3D(R,o){o=Object.assign({acr:true,corte:false,exp:false},o||{})
     const up=(sl,d)=>sl.map(x=>({...x,z0:x.z0+d,z1:x.z1+d}));
     const pecas=[slabs];
     pecas.forEach(sl=>{const geo=l3vGeo(l3dTris(sl,ox,oy));g.add(new THREE.Mesh(geo,mP));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,25),lm))});
-    if(L.capa){const cs=SP&&L.capa.sep?up(L.capa.sep.fundo,L.capa.z0+GX*nv.cf).concat(up(L.capa.sep.lat,L.capa.z0+GX*nv.cl)):up(L.capa.slabs,L.capa.z0+GX*2);const gc=l3vGeo(l3dTris(cs,ox,oy));g.add(new THREE.Mesh(gc,MCM?mP:new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide})));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(gc,25),new THREE.LineBasicMaterial({color:0x1c7ed6,transparent:true,opacity:0.6})))}
+    if(L.capa){const cs=SP&&L.capa.sep?up(L.capa.sep.fundo,L.capa.z0+GX*nv.cf).concat(up(L.capa.sep.lat,L.capa.z0+GX*nv.cl)):up(L.capa.slabs,L.capa.z0+GX*2);const gc=l3vGeo(l3dTris(cs,ox,oy));g.add(new THREE.Mesh(gc,new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide})));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(gc,25),new THREE.LineBasicMaterial({color:0x1c7ed6,transparent:true,opacity:0.6})))}
     if(L.pvc){const z0=(l3dFundo()?L3D.fundo:0)+GX*nv.pvc;const gv=l3vGeo(l3dTris([{z0,z1:z0+L3D.pvc,regs:l3dDiff(toC(L.pvc),[])}],ox,oy));g.add(new THREE.Mesh(gv,new THREE.MeshLambertMaterial({color:0xffe8cc,side:THREE.DoubleSide})))}
     if(o.acr&&!o.corte&&L.acr&&!l3dFrImp()){const Hp=L.Hp||R.H;const GA=GX*nv.acr;const acr=L.acrBI?[{z0:Hp-L3D_BI.rebaixo+GA,z1:Hp+GA,regs:l3dDiff(toC(L.acrBI),[])},{z0:Hp+GA,z1:Hp+L3D_BI.lab+GA,regs:l3dDiff(L.rr||L.r,[])}]:[{z0:R.H-(ACMf?L3D_ACM.es:L3D.face)+GA,z1:R.H+GA,regs:l3dDiff(toC(L.acr),[])}];const ga=l3vGeo(l3dTris(acr,ox,oy));g.add(new THREE.Mesh(ga,mA))}});
   // acrílico transparente no fundo (+20 mm do desenho)
@@ -2703,7 +2710,7 @@ function mcSomaRM(lista){const rows=new Map(),pi=new Map();const n=v=>+String(v)
   return{rows:[...rows.values()],pi:[...pi.values()]}}
 // monta a FP: uma vez com todas as letras (instalação/expedição/3D) e uma vez por cor (router, LED, etc.); RM e PI somadas
 function buildDoc(){if(!MC||!MC.on||!src||!src.paths||!MC.grupos||MC.grupos.length<2)return buildDoc0();
-  const sv={src,selLed,selLedW,ad:$('#acrAd').checked,adSel:$('#acrAdSel').value,esc:selEsc,pCode:$('#pCode').value,pCor:$('#pCor').value,acr:$('#acrCor').value,fil:$('#l3dCor')?$('#l3dCor').value:'',desc:$('#descItem').value,foot:FOOT_SKIP};const setFil=v=>{if($('#l3dCor')&&v!=null)$('#l3dCor').value=v;window.L3D_CAPA_COR=v&&!/TRANSL/.test(v)?v:'BRANCO'};const setG=g=>{selLedW=g.lw||sv.selLedW;$('#acrAd').checked=!!g.ad;$('#acrAdSel').value=g.ad?JSON.stringify((g.adObj&&g.adObj.sel)||{}):sv.adSel;if(g.pEsc&&g.pEsc!=='NAO'){selEsc=g.pEsc;$('#pCode').value=g.pCode||'';$('#pCor').value=g.pNome||''}else{selEsc=sv.esc;$('#pCode').value=sv.pCode;$('#pCor').value=sv.pCor}};const face0=L3D.face;const base=sv.desc.trim()||'LETRA CAIXA';
+  const sv={src,selLed,selLedW,ad:$('#acrAd').checked,adSel:$('#acrAdSel').value,esc:selEsc,pCode:$('#pCode').value,pCor:$('#pCor').value,acr:$('#acrCor').value,fil:$('#l3dCor')?$('#l3dCor').value:'',desc:$('#descItem').value,foot:FOOT_SKIP};const setFil=v=>{if($('#l3dCor')&&v!=null)$('#l3dCor').value=v;window.L3D_CAPA_COR='BRANCO'};const setG=g=>{selLedW=g.lw||sv.selLedW;$('#acrAd').checked=!!g.ad;$('#acrAdSel').value=g.ad?JSON.stringify((g.adObj&&g.adObj.sel)||{}):sv.adSel;if(g.pEsc&&g.pEsc!=='NAO'){selEsc=g.pEsc;$('#pCode').value=g.pCode||'';$('#pCor').value=g.pNome||''}else{selEsc=sv.esc;$('#pCode').value=sv.pCode;$('#pCor').value=sv.pCor}};const face0=L3D.face;const base=sv.desc.trim()||'LETRA CAIXA';
   try{FOOT_SKIP=true;const b0=bbox(src.polys),lr=num($('#largReal').value);MC_ESC=lr>0&&b0.w>0?lr/b0.w:1;
     const setE=e=>{ACR_ESP_OV=e||4;L3D.face=e||face0};const g0=MC.grupos[0];selLed=g0.led;$('#acrCor').value=g0.acr;setFil(g0.fil||sv.fil);setE(g0.esp);setG(g0);rmUlt=null;
     {const nmA=c=>(BOLD_ACR.find(x=>x[0]===c)||[])[1]||c;$('#descItem').value=`${base} — `+MC.grupos.map((g,i)=>`COR ${i+1}: ${nmA(g.acr)} ${g.esp||4}mm${mcImp3d()?' / PETG '+(g.fil||sv.fil||'BRANCO'):''} / LED ${ledNome(g.led)}`).join(' • ')}const full=buildDoc0();const Rfull=rmUlt;
@@ -3265,15 +3272,38 @@ $('#gerar').onclick=()=>{
        if(r.length){f.aviso=r.join('; ');av.push(`<b>${esc(f.label)}</b>: ${esc(f.aviso)}`)}});
      $('#outMsg').insertAdjacentHTML('beforeend',av.length?`<div class="msg err"><b>⚠ Conferência dos arquivos de produção:</b><br>${av.join('<br>')}<br>Confira antes de mandar para a máquina.</div>`:`<div class="msg ok">✓ Arquivos de produção conferidos: nenhuma linha se cruzando, contornos fechados${d.nests.length?', encaixe sem sobreposição e dentro da chapa':''}.</div>`)}
     $('#prodFiles').hidden=!prodFiles.length;
-    $('#prodFiles').innerHTML=`<label class="f">Arquivos de produção (tamanho real 1:1)</label>`+prodFiles.map((f,i)=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px"><div><b style="font-size:14px">${esc(f.label)}</b><div class="note">${f.dim}</div>${f.aviso?`<div class="note" style="color:#c92a2a;font-weight:600">⚠ ${esc(f.aviso)}</div>`:''}</div><div class="row" style="gap:6px">${DXF_DE.has(f.buf)?`<button class="btn ghost sm" data-pfdxf="${i}" style="border-color:#2b8a3e;color:#2b8a3e">DXF</button>`:''}<button class="btn ghost sm" data-pf="${i}">${DXF_DE.has(f.buf)?'PDF':'Baixar'}</button></div></div>`).join('')+(prodFiles.length>1&&window.JSZip?`<button class="btn acc sm" id="pfZip">Baixar todos (ZIP) — corte, instalação, expedição e RM</button>`:'');
+    $('#prodFiles').innerHTML=`<label class="f">Arquivos de produção (tamanho real 1:1)</label>`+prodFiles.map((f,i)=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px"><div><b style="font-size:14px">${esc(f.label)}</b><div class="note">${f.dim}</div>${f.aviso?`<div class="note" style="color:#c92a2a;font-weight:600">⚠ ${esc(f.aviso)}</div>`:''}</div><div class="row" style="gap:6px"><button class="btn ghost sm" data-pfv="${i}" title="Ver o arquivo">👁 Ver</button>${DXF_DE.has(f.buf)?`<button class="btn ghost sm" data-pfdxf="${i}" style="border-color:#2b8a3e;color:#2b8a3e">DXF</button>`:''}<button class="btn ghost sm" data-pf="${i}">${DXF_DE.has(f.buf)?'PDF':'Baixar'}</button></div></div>`).join('')+(prodFiles.length>1&&window.JSZip?`<button class="btn acc sm" id="pfZip">Baixar todos (ZIP) — corte, instalação, expedição e RM</button>`:'');
   }catch(err){$('#outMsg').innerHTML=`<div class="msg err">Erro ao gerar: ${esc(err.message)}</div>`;console.error(err)}
 };
+/* ---------- visualizador dos arquivos de produção (PDF e STL) ---------- */
+let PFV=null;
+function pfvFecha(){const m=$('#pfvModal');if(m)m.classList.remove('on');if(PFV){cancelAnimationFrame(PFV.raf);try{PFV.ren.dispose();PFV.geo.dispose()}catch(e){}PFV=null}}
+async function pfVer(f){let m=$('#pfvModal');if(!m){m=document.createElement('div');m.className='modal';m.id='pfvModal';m.innerHTML='<div class="sheet" style="max-width:1000px;width:96vw"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b id="pfvT" style="font-size:15px"></b><button class="btn ghost sm" id="pfvX">✕ Fechar</button></div><div id="pfvB"></div></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.closest('#pfvX'))pfvFecha()})}
+  pfvFecha();$('#pfvT').textContent=f.label;const B=$('#pfvB');B.innerHTML='<div class="note">Abrindo…</div>';m.classList.add('on');
+  try{if(/\.stl$/i.test(f.name))return pfvSTL(B,f.buf);
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(f.buf.slice(0)),isEvalSupported:false}).promise;B.innerHTML='';const W=Math.min(940,B.clientWidth||900);
+    for(let i=1;i<=Math.min(doc.numPages,8);i++){const pg=await doc.getPage(i);const v0=pg.getViewport({scale:1});const sc=W/v0.width*(window.devicePixelRatio||1);const v=pg.getViewport({scale:sc});const c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.style.cssText='width:100%;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#fff';B.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
+    if(doc.numPages>8)B.insertAdjacentHTML('beforeend',`<div class="note">Mostrando 8 de ${doc.numPages} páginas.</div>`)}catch(e){console.error('visualizador',e);B.innerHTML=`<div class="msg err">Não consegui abrir: ${esc(e.message)}</div>`}}
+function pfvSTL(B,buf){const dv=new DataView(buf);const n=dv.getUint32(80,true);const pos=new Float32Array(n*9);for(let i=0;i<n;i++){const o=84+i*50+12;for(let j=0;j<9;j++)pos[i*9+j]=dv.getFloat32(o+j*4,true)}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.computeVertexNormals();geo.computeBoundingBox();const bb=geo.boundingBox,c=new THREE.Vector3();bb.getCenter(c);geo.translate(-c.x,-c.y,-c.z);const sz=new THREE.Vector3();bb.getSize(sz);const r=Math.max(sz.x,sz.y,sz.z)||1;
+  B.innerHTML=`<div class="note" style="margin-bottom:6px">${f0(sz.x)} × ${f0(sz.y)} × ${f0(sz.z)} mm • ${n.toLocaleString('pt-BR')} triângulos • arraste para girar, roda/pinça para zoom</div>`;
+  const W=Math.min(940,B.clientWidth||900),H=Math.round(Math.min(window.innerHeight*0.62,W*0.75));const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(window.devicePixelRatio||1);ren.setSize(W,H);ren.setClearColor(0xf1f3f5);ren.domElement.style.cssText='width:100%;height:auto;border-radius:8px;touch-action:none;cursor:grab';B.appendChild(ren.domElement);
+  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight(0xffffff,0.55));const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(1,-1.5,2);sc.add(dl);const dl2=new THREE.DirectionalLight(0xffffff,0.3);dl2.position.set(-1,1,-1);sc.add(dl2);
+  const grp=new THREE.Group();grp.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0xdee2e6,side:THREE.DoubleSide})));sc.add(grp);grp.rotation.x=-0.9;grp.rotation.z=0.5;
+  const cam=new THREE.PerspectiveCamera(35,W/H,r/100,r*20);let dist=r*2.2;
+  PFV={ren,geo,raf:0};const draw=()=>{cam.position.set(0,0,dist);cam.lookAt(0,0,0);ren.render(sc,cam)};draw();
+  const el=ren.domElement;let p0=null,pin=null;const pts=new Map();
+  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);p0=[e.clientX,e.clientY]});
+  el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const [a,b2]=[...pts.values()];const d=Math.hypot(a[0]-b2[0],a[1]-b2[1]);if(pin)dist=Math.max(r*0.3,Math.min(r*10,dist*pin/d));pin=d;draw();return}if(!p0)return;grp.rotation.z+=(e.clientX-p0[0])*0.01;grp.rotation.x+=(e.clientY-p0[1])*0.01;p0=[e.clientX,e.clientY];draw()});
+  const up=e=>{pts.delete(e.pointerId);pin=null;p0=null};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(r*0.3,Math.min(r*10,dist*(e.deltaY>0?1.1:0.9)));draw()},{passive:false})}
 $('#prodFiles').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='pfZip'){const z=new JSZip();prodFiles.forEach(f=>{if(!f.semZip){z.file(f.name,f.buf.slice(0));const dx=DXF_DE.get(f.buf);if(dx)z.file(f.name.replace(/\.pdf$/i,'')+'.dxf',dx)}});
     const bz=`OS ${$('#os').value.trim()||'sem número'} - ${itemArq($('#item').value||1)}`;
     try{if(lDoc&&lDoc.pages){for(const [st,nm] of [['INSTALAÇÃO','PROJETO DE INSTALACAO'],['EXPEDIÇÃO','FP EXPEDICAO']]){const pg=lDoc.pages.filter(P=>P._setor===st);if(pg.length)z.file(nomeArq(`${bz} - ${nm}.pdf`),toPDF(pg))}}}catch(er){console.error(er)}
     try{if(lDoc&&lDoc.pages){const pg=lDoc.pages.filter(P=>P._setor==='PI');if(pg.length)z.file(nomeArq(`${bz} - PI produtos de instalacao.pdf`),toPDF(pg))}}catch(er){console.error(er)}
     await zipRmPi(z,bz);const blob=await z.generateAsync({type:'blob'});await salvar(nomeArq(`OS ${$('#os').value.trim()||'sem número'} - ${itemArq($('#item').value||1)} - arquivos de producao.zip`),blob);return}
+  if(b.dataset.pfv!=null){const f=prodFiles[+b.dataset.pfv];if(f)pfVer(f);return}
   if(b.dataset.pfdxf!=null){const f=prodFiles[+b.dataset.pfdxf];const dx=f&&DXF_DE.get(f.buf);if(dx)await salvar(f.name.replace(/\.pdf$/i,'')+'.dxf',new Blob([dx],{type:'application/dxf'}));return}
   const f=prodFiles[+b.dataset.pf];if(f)await salvar(f.name,new Blob([f.buf.slice(0)],{type:f.mime||'application/pdf'}))};
 $('#baixar').onclick=async()=>{
