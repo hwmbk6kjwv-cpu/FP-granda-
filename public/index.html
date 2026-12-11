@@ -6353,7 +6353,7 @@ async function parse3MF(buf){const z=await JSZip.loadAsync(buf);const f=Object.k
    ACMs presos por cantoneira de alumínio 12x12 preta no fundo do vão + fita VHB 15 mm + brocante philips 4,2 x 13 (1/2").
    Cantoneira de alumínio 25x25 com LED COB 3000K embaixo, na largura de todos os requadros + complementos 30x30. */
 const BOBS={mold:30,folga:2,bc:{l:25.4,e:3.175},rip:{p:15,ini:22,gap:20},quad:{q:20,gap:8.5,mg:22},paraf:250,cobW:12,sangria:20,barra:6000,cantBarra:3000,serra:3};
-const BOBS_TIPOS={ripado:'Ripado metalon 15x15',quad:'ACM quadriculado',acm:'ACM inteiro (adesivado)'};
+const BOBS_TIPOS={ripado:'Ripado metalon 15x15',quad:'ACM quadriculado',acm:'ACM inteiro (adesivado)',vazio:'Aberto (sem elemento)'};
 const BOBS_COR={ripado:'#f76707',quad:'#862e9c',acm:'#adb5bd'};
 function bobsModelo(m){return m==='m2'?{modelo:'m2',W:1710,H:870,cols:[{w:297,tipo:'quad'},{w:861,tipo:'acm'},{tipo:'ripado'}]}
   :{modelo:'m1',W:1740,H:866,cols:[{w:794,tipo:'quad',trava:{h:395,cima:'ripado'}},{tipo:'acm'}]}}
@@ -6364,12 +6364,12 @@ const bEhC=p=>p&&p.forma==='C';
 const bCantN=p=>bLados(p).length*2*CANT_ENC.porTubo;
 // tubos 30x30 de uma peça em C (x0,y0,x1,y1)
 function bTubosC(p){const M=BOBS.mold;const xl=p.abre==='esq'?p.W-M:0;return[[0,p.H-M,p.W,p.H],[0,0,p.W,M],[xl,M,xl+M,p.H-M]]}
-let bobs={pecas:[bobsModelo('m1')]};let bComp=[{len:1000,q:1}];let bCantExtra=[];let bModo='req';
+let bobs={pecas:[bobsModelo('m1')]};let bComp=[{len:1000,q:1}];let bCantExtra=[];let bCantGrp={};let bModo='req';
 let bobsBuild=null,bobsSel='',bobsFiles=[],bobsAll=[];
 // ---------- geometria ----------
-function bobsEspacos(p){if(bEhC(p))return{esp:[],div:[],trav:[],ws:[]};const M=BOBS.mold,n=p.cols.length;const util=p.W-2*M-(n-1)*M;let soma=0;
+function bobsEspacos(p){const EC=bEhC(p);if(EC&&!(p.cols||[]).length)return{esp:[],div:[],trav:[],ws:[]};const M=BOBS.mold,n=p.cols.length;const util=p.W-(EC?1:2)*M-(n-1)*M;let soma=0;
   const ws=p.cols.map((c,i)=>{if(i===n-1)return Math.max(50,util-soma);const w=Math.max(50,+c.w||0);soma+=w;return w});
-  const out=[],div=[],trav=[];let x=M;const Hi=p.H-2*M;
+  const out=[],div=[],trav=[];let x=EC&&p.abre==='esq'?0:M;const Hi=p.H-2*M;
   p.cols.forEach((c,i)=>{const w=ws[i];
     if(c.trava&&c.trava.h>0&&c.trava.h<Hi-M-50){const h=c.trava.h;out.push({x,y:M,w,h,tipo:c.tipo,col:i,pos:'baixo'});out.push({x,y:M+h+M,w,h:Hi-h-M,tipo:c.trava.cima||'ripado',col:i,pos:'cima'});trav.push({x,y:M+h,w})}
     else out.push({x,y:M,w,h:Hi,tipo:c.tipo,col:i,pos:''});
@@ -6396,7 +6396,7 @@ function bobsDetRip(P,el,bx,by,bw,bh){const e=BOBS.bc.e,R=BOBS.rip,g=el.rip.g,n=
     {t:'text',x:bx+3,y:by+bh-2.6,s:`Dica: usar um calço/gabarito de ${f1(g)} mm entre as ripas na hora de soldar.`,size:2.2,color:'#555555'})}
 // desenho do requadro em retângulos (instalação / volumes) — fica igual ao modelo, não um bloco preto
 function bobsRects(p,dx){dx=dx||0;const F=BOBS.folga/2,e=BOBS.bc.e,c=BOBS_COR,R=[];const r=(x0,y0,x1,y1,cor)=>R.push({x0:dx+x0,y0,x1:dx+x1,y1,cor});
-  if(bEhC(p))bTubosC(p).forEach(([a,b,c2,d])=>r(a,b,c2,d,'#212529'));else r(0,0,p.W,p.H,'#212529');
+  if(bEhC(p)){const M=BOBS.mold;[...bTubosC(p),...(p.G?p.G.div.map(d=>[d.x,M,d.x+M,p.H-M]):[]),...(p.G?p.G.trav.map(t=>[t.x,t.y,t.x+t.w,t.y+M]):[])].forEach(([a,b,c2,d])=>r(a,b,c2,d,'#212529'))}else r(0,0,p.W,p.H,'#212529');
   p.elems.forEach(el=>{const x0=el.x+F,y0=el.y+F;
     if(el.tipo==='ripado'){r(x0,y0,x0+el.W,y0+el.H,c.ripado);r(x0+e,y0+e,x0+el.W-e,y0+el.H-e,'#ffffff');el.rip.ys.forEach(yy=>r(x0+e,y0+yy,x0+el.W-e,y0+yy+BOBS.rip.p,c.ripado))}
     else if(el.tipo==='quad'){r(x0,y0,x0+el.W,y0+el.H,c.quad);const Q=BOBS.quad;for(let a=0;a<el.qx.n;a++)for(let b=0;b<el.qy.n;b++){const qx=x0+Q.mg+a*(Q.q+el.qx.g),qy=y0+Q.mg+b*(Q.q+el.qy.g);r(qx,qy,qx+Q.q,qy+Q.q,'#ffffff')}}
@@ -6405,8 +6405,8 @@ function bobsRects(p,dx){dx=dx||0;const F=BOBS.folga/2,e=BOBS.bc.e,c=BOBS_COR,R=
 function bobsQuad(L){const Q=BOBS.quad;const n=Math.max(1,Math.floor((L-2*Q.mg+Q.gap)/(Q.q+Q.gap)));const g=n>1?(L-2*Q.mg-n*Q.q)/(n-1):0;return{n,g}}
 // lista completa de peças / materiais de um projeto Bobs
 function bobsCalc(B){const M=BOBS.mold,F=BOBS.folga,e=BOBS.bc.e;const pecas=B.pecas.map((p,pi)=>{const G=bobsEspacos(p);
-    const cortes30=bEhC(p)?[{len:p.W,q:2,nome:'Travessa superior / inferior'},{len:p.H-2*M,q:1,nome:'Lateral (lado fechado do C)'}]:[{len:p.W,q:2,nome:'Travessa superior / inferior'},{len:p.H-2*M,q:2+G.div.length,nome:'Laterais e divisões verticais'},...G.trav.map(t=>({len:t.w,q:1,nome:'Trava horizontal'}))];const cantEnc=bCantN(p)?[{len:CANT_ENC.len,q:bCantN(p),nome:'Cantoneira de encaixe 12x12'}]:[];
-    const elems=G.esp.map((s,k)=>{const W=s.w-F,H=s.h-F;const el={...s,k,W,H};
+    const cortes30=bEhC(p)?[{len:p.W,q:2,nome:'Travessa superior / inferior'},{len:p.H-2*M,q:1+G.div.length,nome:G.div.length?'Lateral (lado fechado) e divisões':'Lateral (lado fechado do C)'},...G.trav.map(t=>({len:t.w,q:1,nome:'Trava horizontal'}))]:[{len:p.W,q:2,nome:'Travessa superior / inferior'},{len:p.H-2*M,q:2+G.div.length,nome:'Laterais e divisões verticais'},...G.trav.map(t=>({len:t.w,q:1,nome:'Trava horizontal'}))];const cantEnc=bCantN(p)?[{len:CANT_ENC.len,q:bCantN(p),nome:'Cantoneira de encaixe 12x12'}]:[];
+    const elems=G.esp.filter(s=>s.tipo!=='vazio').map((s,k)=>{const W=s.w-F,H=s.h-F;const el={...s,k,W,H};
       if(s.tipo==='ripado'){const R=bobsRipas(H);el.rip=R;el.ripLen=W-2*e;el.bcCortes=[{len:W,q:2},{len:H-2*e,q:2}]}
       if(s.tipo==='quad'){el.qx=bobsQuad(W);el.qy=bobsQuad(H)}
       if(s.tipo==='quad'||s.tipo==='acm'){el.cant=[{len:s.w,q:2},{len:s.h-30,q:2}];el.cantM=(2*s.w+2*(s.h-30))/1000;el.paraf=el.cant.reduce((a,c)=>a+c.q*Math.max(2,Math.ceil(c.len/BOBS.paraf)+1),0)}
@@ -6424,7 +6424,7 @@ const bobsExp=(arr,un,extra)=>arr.flatMap(c=>Array.from({length:(c.q||1)*un},()=
 // ---------- desenho de uma peça (frente) ----------
 function bobsDesenha(P,p,R,o={}){const s=Math.min(R.w/p.W,R.h/p.H);const ox=R.x+(R.w-p.W*s)/2,oy=R.y+(R.h-p.H*s)/2;
   const X=x=>ox+x*s,Y=y=>oy+(p.H-y)*s;
-  if(bEhC(p))bTubosC(p).forEach(([a,b,c,d])=>P.push({t:'rect',x:X(a),y:Y(d),w:(c-a)*s,h:(d-b)*s,fill:o.estr||'#212529',stroke:'#000000',lw:0.2}));
+  if(bEhC(p)){const M=BOBS.mold;[...bTubosC(p),...(p.G?p.G.div.map(d=>[d.x,M,d.x+M,p.H-M]):[]),...(p.G?p.G.trav.map(t=>[t.x,t.y,t.x+t.w,t.y+M]):[])].forEach(([a,b,c,d])=>P.push({t:'rect',x:X(a),y:Y(d),w:(c-a)*s,h:(d-b)*s,fill:o.estr||'#212529',stroke:'#000000',lw:0.2}))}
   else P.push({t:'rect',x:X(0),y:Y(p.H),w:p.W*s,h:p.H*s,fill:o.estr||'#212529',stroke:'#000000',lw:0.2});
   bLados(p).forEach(l=>{const L=CANT_ENC.len,Dn=CANT_ENC.dentro,M=BOBS.mold;[[M/2],[p.H-M/2]].forEach(([yc])=>{const xa=l==='dir'?p.W-Dn:-(L-Dn);P.push({t:'rect',x:X(xa),y:Y(yc+6),w:L*s,h:Math.max(0.6,12*s),fill:'#adb5bd',stroke:'#c2255c',lw:0.15})})});
   p.elems.forEach(el=>{const F=BOBS.folga/2;const x0=el.x+F,y0=el.y+F;
@@ -6630,13 +6630,13 @@ function bobsUI0(){const B=bobs;
       <div><label class="f">Largura (mm)</label><input type="number" inputmode="decimal" data-bk="W" value="${p.W}"></div>
       <div><label class="f">Altura (mm)</label><input type="number" inputmode="decimal" data-bk="H" value="${p.H}"></div><div></div></div>
     ${bEhC(p)?`<div class="g4"><div><label class="f">Largura (mm)</label><input type="number" inputmode="decimal" data-bk="W" value="${p.W}"></div><div><label class="f">Altura (mm)</label><input type="number" inputmode="decimal" data-bk="H" value="${p.H}"></div><div></div><div></div></div>`:''}
-    ${bEhC(p)?'':p.cols.map((c,ci)=>`<div style="border-top:1px dashed var(--line);margin-top:8px;padding-top:6px"><div class="row" style="justify-content:space-between"><span class="note"><b>Coluna ${ci+1}</b>${ci===p.cols.length-1?' — largura automática (o que sobra)':''}</span>${p.cols.length>1?`<button class="btn ghost sm" data-bcdel="${ci}" style="padding:2px 8px">− coluna</button>`:''}</div>
+    ${p.cols.map((c,ci)=>`<div style="border-top:1px dashed var(--line);margin-top:8px;padding-top:6px"><div class="row" style="justify-content:space-between"><span class="note"><b>Coluna ${ci+1}</b>${ci===p.cols.length-1?' — largura automática (o que sobra)':''}</span>${p.cols.length>1||bEhC(p)?`<button class="btn ghost sm" data-bcdel="${ci}" style="padding:2px 8px">− coluna</button>`:''}</div>
       <div class="g4"><div><label class="f">Largura do vão (mm)</label><input type="number" inputmode="decimal" data-bc="${ci}" data-ck="w" value="${ci===p.cols.length-1?Math.round(G.ws[ci]):c.w}" ${ci===p.cols.length-1?'disabled':''}></div>
         ${c.trava?`<div><label class="f">Elemento de cima</label><select data-bc="${ci}" data-ck="cima">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${(c.trava.cima||'ripado')===k?' selected':''}>${v}</option>`).join('')}</select></div>`:`<div><label class="f">Elemento</label><select data-bc="${ci}" data-ck="tipo">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${c.tipo===k?' selected':''}>${v}</option>`).join('')}</select></div>`}
         <div><label class="f">Trava horizontal</label><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" data-bc="${ci}" data-ck="trava"${c.trava?' checked':''}> dividir em cima / embaixo</label></div>
         ${c.trava?`<div><label class="f">Altura do vão de baixo (mm)</label><input type="number" inputmode="decimal" data-bc="${ci}" data-ck="th" value="${c.trava.h}"></div>`:'<div></div>'}</div>
       ${c.trava?`<div class="g4"><div></div><div><label class="f">Elemento de baixo</label><select data-bc="${ci}" data-ck="tipo">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${c.tipo===k?' selected':''}>${v}</option>`).join('')}</select></div><div class="note" style="align-self:end">vão de cima: ${Math.round(p.H-2*BOBS.mold-BOBS.mold-c.trava.h)} mm</div><div></div></div>`:''}</div>`).join('')}
-    ${bEhC(p)?'':'<button class="btn ghost sm" data-bcadd="1" style="margin-top:8px">+ coluna</button>'}
+    ${bEhC(p)&&!p.cols.length?`<p class="note" style="margin:6px 0 0">C comum (só a estrutura). Para pôr ripado / quadriculado / ACM dentro do C:</p><button class="btn ghost sm" data-bcadd="1" style="margin-top:6px;border-color:#c2255c;color:#c2255c">+ Elementos no C</button>`:'<button class="btn ghost sm" data-bcadd="1" style="margin-top:8px">+ coluna</button>'}
 </div>`}).join('');
   $('#bComp').innerHTML=(bComp.length?bComp.map((c,i)=>`<div class="row" style="gap:6px;align-items:center;margin-top:6px"><span class="note" style="min-width:24px">${i+1}.</span><input type="number" inputmode="decimal" data-cmp="${i}" data-ck="len" value="${c.len}" placeholder="comprimento (mm)" style="max-width:150px"><span class="note">mm ×</span><input type="number" inputmode="numeric" data-cmp="${i}" data-ck="q" value="${c.q||1}" style="max-width:70px"><button class="btn danger sm" data-cmpdel="${i}">Remover</button></div>`).join(''):'<p class="note" style="margin:4px 0">Nenhum complemento.</p>')}
 function bobsMini(p){try{const C=bobsCalc({pecas:[p],comp:[]});const q=C.pecas[0];const P=[];bobsDesenha(P,q,{x:0,y:0,w:200,h:80},{simples:true});
@@ -6651,8 +6651,8 @@ $('#bPecas').addEventListener('change',e=>{const c=e.target.closest('[data-p]');
   bobsUI();bobsSujo()});
 $('#bPecas').addEventListener('click',e=>{const c=e.target.closest('[data-p]');if(!c)return;const pi=+c.dataset.p;const p=bobs.pecas[pi];
   if(e.target.dataset.bdel!=null){bobs.pecas.splice(pi,1);bobsUI();bobsSujo();return}
-  if(e.target.dataset.bcdel!=null){p.cols.splice(+e.target.dataset.bcdel,1);p.modelo='pers';bobsUI();bobsSujo();return}
-  if(e.target.dataset.bcadd){const G=bobsEspacos(p);const last=p.cols[p.cols.length-1];last.w=Math.round(G.ws[G.ws.length-1]/2-15);p.cols.push({tipo:'acm'});p.modelo='pers';bobsUI();bobsSujo()}});
+  if(e.target.dataset.bcdel!=null){p.cols.splice(+e.target.dataset.bcdel,1);if(bEhC(p)&&p.cols.every(c=>c.tipo==='vazio'))p.cols=[];p.modelo='pers';bobsUI();bobsSujo();return}
+  if(e.target.dataset.bcadd){if(bEhC(p)&&!p.cols.length){const w=Math.round(Math.min(600,(p.W-60)*0.3));p.cols=p.abre==='esq'?[{w:Math.round(p.W-2*BOBS.mold-w),tipo:'vazio'},{tipo:'ripado'}]:[{w,tipo:'ripado'},{tipo:'vazio'}];bobsUI();bobsSujo();return}const G=bobsEspacos(p);const last=p.cols[p.cols.length-1];last.w=Math.round(G.ws[G.ws.length-1]/2-15);p.cols.push({tipo:'acm'});p.modelo='pers';bobsUI();bobsSujo()}});
 $('#bAddL').onclick=()=>{B3.fit=true;bobs.pecas.push({...bobsModelo('m2'),W:600,H:(bobs.pecas[0]||{}).H||866,cols:[{tipo:'ripado'}],modelo:'pers'});bobsUI();bobsSujo()};
 $('#bAddC').onclick=()=>{B3.fit=true;bobs.pecas.push({W:350,H:(bobs.pecas[0]||{}).H||770,cols:[],modelo:'pers',forma:'C',abre:'dir',cant:'',lin:true});bobsUI();bobsSujo()};
 $('#bAddComp').onclick=()=>{bComp.push({len:1000,q:1});bobsUI();bobsSujo()};
@@ -6783,19 +6783,22 @@ function bobsLens(tipo){if(tipo==='bobs'){const un=Math.max(1,Math.round(num($('
 function bobsTrechos(){const out=[];const its=(typeof pedAtual!=='undefined'&&pedAtual&&pedAtual.itens)||[];
   const nA=(typeof itemAtual!=='undefined'&&itemAtual&&itemAtual.n!=null)?+itemAtual.n:(+($('#item')&&$('#item').value)||null);
   its.slice().sort((a,b)=>a.n-b.n).forEach(it=>{if(!it.bobsLens||!it.bobsLens.length)return;if(nA!=null&&+it.n!==nA)return;/* só os requadros/complementos do MESMO item */if(typeof itemAtual!=='undefined'&&itemAtual&&it.id===itemAtual.id)return;
-    out.push({nome:`Item ${it.n} — ${it.desc||TIPO_NOME[it.tipo]}`,lens:it.bobsLens,auto:true})});
-  bCantExtra.filter(x=>x.len>0).forEach(x=>out.push({nome:x.nome||'Trecho avulso',lens:Array(Math.max(1,x.q||1)).fill(x.len),extra:true}));return out}
+    out.push({id:'i'+(it.id||it.n),nome:`Item ${it.n} — ${it.desc||TIPO_NOME[it.tipo]}`,lens:it.bobsLens,auto:true})});
+  bCantExtra.forEach((x,i)=>{if(x.len>0)out.push({id:'e'+i,nome:x.nome||'Trecho avulso',lens:Array(Math.max(1,x.q||1)).fill(x.len),extra:true})});return out}
 function bobsCantUI(){const T=bobsTrechos();const tot=T.reduce((a,t)=>a+t.lens.reduce((s2,v)=>s2+v,0),0);
   $('#bCantLista').innerHTML=`<label class="f">Trechos (largura de cada requadro / complemento do pedido)</label>`+(T.filter(t=>t.auto).length?T.filter(t=>t.auto).map(t=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-top:4px;font-size:13px"><span>${esc(t.nome)}</span><b>${t.lens.map(v=>f0(v)).join(' + ')} mm</b></div>`).join(''):`<p class="note">${typeof pedAtual!=='undefined'&&pedAtual?'Nenhum requadro / complemento salvo neste pedido ainda. Salve os itens Bobs antes e volte aqui.':'Abra o pedido para somar os requadros e complementos salvos.'}</p>`)
     +bCantExtra.map((x,i)=>`<div class="row" style="gap:6px;align-items:flex-end;margin-top:6px;flex-wrap:wrap"><div><label class="f" style="margin:0 0 2px">Comprimento (mm)</label><input type="number" inputmode="decimal" data-ce="${i}" data-ck="len" value="${x.len||''}" placeholder="ex.: 6510" style="max-width:130px"></div><div><label class="f" style="margin:0 0 2px">Qtd.</label><input type="number" inputmode="numeric" data-ce="${i}" data-ck="q" value="${x.q||1}" style="max-width:64px"></div><div><label class="f" style="margin:0 0 2px">Descrição (opcional)</label><input type="text" data-ce="${i}" data-ck="nome" value="${esc(x.nome||'')}" placeholder="ex.: balcão lateral" style="max-width:200px"></div><button class="btn danger sm" data-cedel="${i}">Remover</button></div>`).join('')
-    +`<div class="msg ok" id="bCantTot" style="margin-top:8px"></div>`;bobsCantTotal()}
+    +bCantGrpUI(T)+`<div class="msg ok" id="bCantTot" style="margin-top:8px"></div>`;bobsCantTotal()}
+function bCantGrpUI(T){const P=bCantPecas(T);if(!P.length)return'';const N=Math.max(P.length,...P.map(p=>p.g));const GR=bCantGrupos(T);
+  return `<label class="f" style="margin-top:12px">Ligação dos reatores — escolha quais peças vão juntas no mesmo reator</label>`+P.map(p=>`<div class="row" style="justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin-top:4px;font-size:13px"><span>${esc(p.nome)}${p.n>1?` — peça ${p.k+1}`:''} <b>${f0(p.len)} mm</b></span><select data-cg="${esc(p.key)}" style="max-width:130px">${Array.from({length:N},(_,i)=>`<option value="${i+1}"${p.g===i+1?' selected':''}>Reator ${i+1}</option>`).join('')}</select></div>`).join('')
+    +`<div class="note" style="margin-top:6px">${GR.map(g=>`<b>Reator ${g.num}</b>: ${g.pecas.length} peça(s), ${String((g.W/BOBS.cobW).toFixed(2)).replace('.',',')} m de LED, ${String(g.W.toFixed(1)).replace('.',',')} W → ${g.reat.length}x ${g.reat[0]} W`).join(' • ')}</div>`}
 function bobsCantTotal(){const el=$('#bCantTot');if(!el)return;const tot=bobsTrechos().reduce((a,t)=>a+t.lens.reduce((s2,v)=>s2+v,0),0);el.innerHTML=`TOTAL: <b>${String((tot/1000).toFixed(2)).replace('.',',')} m</b> de cantoneira 25x25 com LED COB 3000K • ${String((tot/1000*BOBS.cobW).toFixed(1)).replace('.',',')} W`}
 $('#bCantAdd').onclick=()=>{bCantExtra.push({nome:'',len:0,q:1});bobsCantUI();bobsSujo()};
 const bCantSet=(e,redesenha)=>{const i=e.target.dataset.ce;if(i==null)return;const k=e.target.dataset.ck;const x=bCantExtra[+i];x[k]=k==='nome'?e.target.value:num(e.target.value);
   // número digitado na descrição sem comprimento: usa como comprimento
   let conv=false;if(k==='nome'&&!(x.len>0)&&/^\s*\d+([.,]\d+)?\s*(mm)?\s*$/.test(x.nome)){x.len=num(x.nome);x.nome='';conv=true}
   if(redesenha&&conv)bobsCantUI();else bobsCantTotal();bobsSujo()};
-$('#bCantLista').addEventListener('change',e=>bCantSet(e,true));$('#bCantLista').addEventListener('input',e=>{if(e.target.dataset.ck!=='nome')bCantSet(e,false)});
+$('#bCantLista').addEventListener('change',e=>{const k=e.target.dataset.cg;if(k!=null){bCantGrp[k]=+e.target.value;bobsCantUI();bobsSujo();return}bCantSet(e,true)});$('#bCantLista').addEventListener('input',e=>{if(e.target.dataset.ck!=='nome')bCantSet(e,false)});
 $('#bCantLista').addEventListener('click',e=>{const i=e.target.dataset.cedel;if(i==null)return;bCantExtra.splice(+i,1);bobsCantUI();bobsSujo()});
 const bobsTit=(P,s,sub)=>{P.push({t:'text',x:PW/2,y:30,s,size:4.2,bold:true,color:'#000000',anchor:'middle'});if(sub)P.push({t:'text',x:PW/2,y:35,s:sub,size:2.7,bold:true,color:'#495057',anchor:'middle'})};
 function bobsPlano(P0,ctx,pages,tags,grupos,titulo){let P=null,y=0;const novo=()=>{P=[];frame(P,ctx,{setor:'SERRALHERIA'});bobsTit(P,titulo,'');pages.push(P);tags.push('PLANO');y=40};novo();const out={};
@@ -6827,29 +6830,42 @@ function bobsCompFolhas(){const un=Math.max(1,Math.round(num($('#bcUn').value))|
 // ===== CANTONEIRA COM ILUMINAÇÃO =====
 // fitas de LED da cantoneira: um pedaço por peça (até 5 m por alimentação), cada um com rabicho de 1 m e o seu reator
 const BCANT_REAT=[35,60,100,150,200];
+// peças de cantoneira (uma por largura de requadro / complemento) e o reator (grupo) de cada uma
+function bCantPecas(T){const out=[];T.forEach((t,ti)=>t.lens.forEach((len,k)=>{const key=t.id+'|'+k;out.push({key,nome:t.nome,k,n:t.lens.length,len,g:+bCantGrp[key]||ti+1})}));return out}
+function bCantReatores(W){const need=W*LED_FOLGA;const n=Math.max(1,Math.ceil(need/200-1e-9));const r=BCANT_REAT.find(w=>w>=need/n)||200;return Array(n).fill(r)}
+function bCantGrupos(T){const P=bCantPecas(T);const G={};P.forEach(p=>{const n=Math.max(1,Math.ceil(p.len/5000-1e-9));const pm=Math.round(p.len/n/10)/100;const g=G[p.g]||(G[p.g]={g:p.g,pecas:[],fitas:[],W:0});g.pecas.push(p);for(let k=0;k<n;k++){g.fitas.push({m:pm,W:pm*BOBS.cobW,peca:p});g.W+=pm*BOBS.cobW}});
+  return Object.values(G).sort((a,b)=>a.g-b.g).map((g,i)=>{const fl={};g.fitas.forEach(f=>{const k=f.m.toFixed(2);(fl[k]=fl[k]||{m:f.m,q:0}).q++});return{...g,num:i+1,linhas:Object.values(fl).sort((a,b)=>b.m-a.m),reat:bCantReatores(g.W)}})}
 function bobsCantFitas(lens){const out=[];lens.forEach(len=>{const n=Math.max(1,Math.ceil(len/5000-1e-9));const pm=Math.round(len/n/10)/100;const W=pm*BOBS.cobW;const r=BCANT_REAT.find(w=>w>=W*LED_FOLGA)||200;for(let k=0;k<n;k++)out.push({m:pm,W,r})});
   const g={};out.forEach(f=>{const k=f.m.toFixed(2)+'|'+f.r;(g[k]=g[k]||{...f,q:0}).q++});return{fitas:out,grupos:Object.values(g).sort((a,b)=>b.m-a.m)}}
 // ilustração da elétrica: corte da cantoneira + vista de baixo de uma peça com a fita, o rabicho e o reator
 // cantoneira de alumínio 25x25 em perspectiva, fita de LED embaixo da aba e o rabicho (fio vermelho + preto) até o reator
+// rolo de fita de LED (ícone no padrão da FP do Corel)
+function bLedRolo(P,cx,cy,r){P.push({t:'circle',x:cx,y:cy,r,fill:'#f8f9fa',stroke:'#adb5bd',lw:0.35},{t:'circle',x:cx,y:cy,r:r*0.78,fill:'#fff3bf',stroke:'#fab005',lw:0.4},{t:'circle',x:cx,y:cy,r:r*0.62,fill:'#ffffff',stroke:'#fab005',lw:0.3},{t:'circle',x:cx,y:cy,r:r*0.32,fill:'#e9ecef',stroke:'#adb5bd',lw:0.3});
+  for(let k=0;k<14;k++){const a=k/14*Math.PI*2;P.push({t:'circle',x:cx+Math.cos(a)*r*0.7,y:cy+Math.sin(a)*r*0.7,r:0.32,fill:'#ffd43b',stroke:'none',lw:0})}
+  const tx=cx+r*0.6,ty=cy+r*0.55,tl=r*2.2;P.push({t:'polyf',pts:[[tx,ty-0.9],[tx+tl,ty+r*0.45-0.9],[tx+tl,ty+r*0.45+0.9],[tx,ty+0.9]],fill:'#fff3bf',stroke:'#fab005',lw:0.25});
+  for(let k=1;k<6;k++)P.push({t:'circle',x:tx+k*tl/6,y:ty+k*r*0.45/6,r:0.35,fill:'#fab005',stroke:'none',lw:0});
+  P.push({t:'line',x1:tx+tl,y1:ty+r*0.45,x2:tx+tl+2.5,y2:ty+r*0.45+0.6,color:'#1c7ed6',w:0.9})}
 function bCantIlusFio(P,x,y,w,h,rab,f){const nm=v=>String(v).replace('.',',');P.push({t:'rect',x,y,w,h,r:2,fill:'#fffdf5',stroke:'#e8590c',lw:0.35},{t:'text',x:x+3,y:y+5,s:'CANTONEIRA DE ALUMÍNIO 25x25 PRETA + FITA + RABICHO',size:2.7,bold:true,color:'#000000'});
-  const x0=x+28,y0=y+24,L=w-46,d=9,hv=11; // d = recuo da aba de cima, hv = altura da aba que desce
-  // aba de cima (vista de cima, em perspectiva) e aba que desce (frente)
-  P.push({t:'polyf',pts:[[x0,y0],[x0+L,y0],[x0+L+d,y0-d*0.7],[x0+d,y0-d*0.7]],fill:'#495057',stroke:'#000000',lw:0.3});
-  P.push({t:'rect',x:x0,y:y0,w:L,h:hv,fill:'#1a1a1a',stroke:'#000000',lw:0.3});
-  P.push({t:'polyf',pts:[[x0+L,y0],[x0+L+d,y0-d*0.7],[x0+L+d,y0-d*0.7+1],[x0+L,y0+1]],fill:'#000000',stroke:'#000000',lw:0.2});
-  // fita de LED embaixo da aba (vista pela frente, logo atrás da aba que desce) + luz para baixo
-  P.push({t:'rect',x:x0+2,y:y0+hv+0.6,w:L-4,h:1.8,fill:'#ffd43b',stroke:'#e67700',lw:0.2});
-  for(let k=0;k<7;k++){const lx=x0+6+k*(L-12)/6;P.push({t:'line',x1:lx,y1:y0+hv+2.6,x2:lx-2,y2:y0+hv+9,color:'#fab005',w:0.3,dash:[1,0.8]},{t:'line',x1:lx,y1:y0+hv+2.6,x2:lx+2,y2:y0+hv+9,color:'#fab005',w:0.3,dash:[1,0.8]})}
-  P.push({t:'text',x:x0+L/2,y:y0+5,s:'ALUMÍNIO 25x25 PRETA',size:2.3,bold:true,color:'#ffffff',anchor:'middle'},{t:'text',x:x0+L/2,y:y0+9,s:`ex.: ${nm(f.m.toFixed(2))} m`,size:2.1,color:'#ced4da',anchor:'middle'});
-  P.push({t:'text',x:x0+L/2,y:y0+hv+12.5,s:'FITA LED COB 3000K colada embaixo da aba',size:2.3,bold:true,color:'#e67700',anchor:'middle'});
+  // vista por baixo: aba de cima (lado de dentro) + aba que desce ao fundo; a fita fica na ABA INTERNA, dentro do L
+  const x0=x+28,y0=y+20,L=w-46,d=10,hv=11;
+  P.push({t:'polyf',pts:[[x0,y0],[x0+L,y0],[x0+L+d,y0+d*0.7],[x0+d,y0+d*0.7]],fill:'#343a40',stroke:'#000000',lw:0.3}); // aba de cima vista por baixo (dentro)
+  P.push({t:'rect',x:x0+d,y:y0+d*0.7,w:L,h:hv,fill:'#212529',stroke:'#000000',lw:0.3}); // aba que desce (face interna)
+  P.push({t:'polyf',pts:[[x0,y0],[x0+d,y0+d*0.7],[x0+d,y0+d*0.7+hv],[x0,y0+hv*0.3]],fill:'#0b0b0b',stroke:'#000000',lw:0.2}); // ponta (corte da cantoneira)
+  // fita LED na aba interna, junto do canto
+  const fy=y0+d*0.7-2.6;P.push({t:'polyf',pts:[[x0+3,fy],[x0+L-1,fy],[x0+L+0.4,fy+1.8],[x0+4.4,fy+1.8]],fill:'#ffd43b',stroke:'#e67700',lw:0.2});
+  for(let k=0;k<Math.floor((L-6)/2.4);k++)P.push({t:'rect',x:x0+4.4+k*2.4,y:fy+0.5,w:1.1,h:0.8,fill:'#fff9db',stroke:'none',lw:0});
+  for(let k=0;k<7;k++){const lx=x0+d+6+k*(L-12)/6,ly=y0+d*0.7+hv+0.5;P.push({t:'line',x1:lx,y1:ly,x2:lx-2.2,y2:ly+7,color:'#fab005',w:0.3,dash:[1,0.8]},{t:'line',x1:lx,y1:ly,x2:lx+2.2,y2:ly+7,color:'#fab005',w:0.3,dash:[1,0.8]})}
+  P.push({t:'text',x:x0+d+L/2,y:y0+d*0.7+6,s:'ALUMÍNIO 25x25 PRETA (vista por baixo)',size:2.2,bold:true,color:'#ffffff',anchor:'middle'},{t:'text',x:x0+d+L/2,y:y0+d*0.7+9.6,s:`ex.: ${nm(f.m.toFixed(2))} m`,size:2,color:'#ced4da',anchor:'middle'});
+  P.push({t:'line',x1:x0+L*0.3,y1:fy+0.9,x2:x0+L*0.36,y2:y0-4,color:'#e67700',w:0.3},{t:'text',x:x0+L*0.36+1,y:y0-4.4,s:'FITA LED na ABA INTERNA (dentro do L)',size:2.2,bold:true,color:'#e67700'});
+  P.push({t:'text',x:x0+d+L/2,y:y0+d*0.7+hv+11,s:'a luz sai para baixo pelo vão de 10 mm',size:2.2,bold:true,color:'#e67700',anchor:'middle'});
   // rabicho: sai da ponta da fita, fio vermelho e preto até o reator
-  const sx=x0+2,sy=y0+hv+1.5,ry=y0+44,rx=x+6;
+  const sx=x0+3,sy=y0+d*0.7-1.7,ry=y0+48,rx=x+6;
   {const pts=(dx)=>{const a=[];for(let t=0;t<=1.0001;t+=0.1){const u=1-t;const X0=sx+dx,Y0=sy,X1=sx-14+dx,Y1=sy+4,X2=sx-18+dx,Y2=ry-14,X3=rx+12+dx,Y3=ry;a.push([u*u*u*X0+3*u*u*t*X1+3*u*t*t*X2+t*t*t*X3,u*u*u*Y0+3*u*u*t*Y1+3*u*t*t*Y2+t*t*t*Y3])}return a};
     const ln=(a,cor)=>{for(let k=1;k<a.length;k++)P.push({t:'line',x1:a[k-1][0],y1:a[k-1][1],x2:a[k][0],y2:a[k][1],color:cor,w:0.8})};ln(pts(0),'#e03131');ln(pts(1.6),'#000000')}
   P.push({t:'rect',x:rx,y:ry,w:28,h:13,r:1.5,fill:'#495057',stroke:'#000000',lw:0.3},{t:'text',x:rx+14,y:ry+5.4,s:'REATOR 12 V',size:2.5,bold:true,color:'#ffffff',anchor:'middle'},{t:'text',x:rx+14,y:ry+10,s:`${f.r} W`,size:2.5,bold:true,color:'#ffd43b',anchor:'middle'});
   P.push({t:'line',x1:rx+28,y1:ry+6.5,x2:rx+40,y2:ry+6.5,color:'#868e96',w:0.6},{t:'text',x:rx+41,y:ry+7.4,s:'rede 127/220 V',size:2.1,color:'#495057'});
   // etiqueta do rabicho
-  const ex=x+44,ey=y0+30;P.push({t:'rect',x:ex,y:ey-4.5,w:w-50,h:15,r:1.5,fill:'#ffffff',stroke:'#c92a2a',lw:0.35},{t:'text',x:ex+3,y:ey,s:`RABICHO DE ${nm(rab.toFixed(2))} m DE FIO`,size:3,bold:true,color:'#c92a2a'},
+  const ex=x+44,ey=y0+38;P.push({t:'rect',x:ex,y:ey-4.5,w:w-50,h:15,r:1.5,fill:'#ffffff',stroke:'#c92a2a',lw:0.35},{t:'text',x:ex+3,y:ey,s:`RABICHO DE ${nm(rab.toFixed(2))} m DE FIO`,size:3,bold:true,color:'#c92a2a'},
     {t:'line',x1:ex+3,y1:ey+3.5,x2:ex+10,y2:ey+3.5,color:'#e03131',w:0.9},{t:'text',x:ex+12,y:ey+4.3,s:'VERMELHO (+)',size:2.3,bold:true,color:'#000000'},{t:'line',x1:ex+38,y1:ey+3.5,x2:ex+45,y2:ey+3.5,color:'#000000',w:0.9},{t:'text',x:ex+47,y:ey+4.3,s:'PRETO (−)',size:2.3,bold:true,color:'#000000'},
     {t:'text',x:ex+3,y:ey+8.4,s:'cabo flexível 1,5 mm • soldado na ponta da fita • 1 por fita',size:2.1,color:'#495057'});
   // corte pequeno
@@ -6859,32 +6875,34 @@ function bCantIlusFio(P,x,y,w,h,rab,f){const nm=v=>String(v).replace('.',',');P.
 function bobsCantFolhas(){const ctx=bobsCtx(bobsDesc());const pages=[],tags=[];const T=bobsTrechos();const lens=T.flatMap(t=>t.lens);
   if(!lens.length)throw new Error('nenhum trecho: salve antes os requadros e complementos DESTE item (ou adicione um trecho avulso)');
   const m=Math.round(lens.reduce((a,v)=>a+v,0)/10)/100;const W=m*BOBS.cobW;const nm=v=>String(v).replace('.',',');
-  const FT=bobsCantFitas(lens);const c={};FT.fitas.forEach(f=>c[f.r]=(c[f.r]||0)+1);const nF=FT.fitas.length;const rolos=Math.ceil(m*1.2/5-1e-9);
+  const GR=bCantGrupos(T);const c={};GR.forEach(g=>g.reat.forEach(r=>c[r]=(c[r]||0)+1));const nF=GR.reduce((a,g)=>a+g.fitas.length,0);const FT={grupos:[{m:Math.max(...GR.flatMap(g=>g.fitas.map(f=>f.m))),r:Math.max(...GR.flatMap(g=>g.reat))}]};const rolos=Math.ceil(m*1.2/5-1e-9);
   // ELÉTRICA (1 folha): fitas no padrão da FP do Corel + ilustração da cantoneira com o rabicho + trechos e totais
   const RAB=1.5;
   {const P=[];frame(P,ctx,{setor:'ELÉTRICA'});bobsTit(P,'CANTONEIRA COM ILUMINAÇÃO — LED',`FITA LED COB 12 V ${BOBS.cobW} W/m • BRANCO QUENTE 3000K • COLADA EMBAIXO DA CANTONEIRA DE ALUMÍNIO 25x25 PRETA`);
-   // fitas
-   let y=42;P.push({t:'text',x:14,y:y+3,s:'FITAS DE LED (1 FITA + 1 RABICHO + 1 REATOR POR PEÇA DE CANTONEIRA)',size:2.8,bold:true,color:'#000000'});y+=6;
-   const G=FT.grupos.slice(0,6);G.forEach(f=>{P.push({t:'rect',x:14,y,w:136,h:12,r:1.5,fill:'#ffffff',stroke:'#adb5bd',lw:0.35},{t:'text',x:22,y:y+8.4,s:`${f.q}x`,size:6,bold:true,italic:true,color:'#000000',anchor:'middle'},
-      {t:'text',x:31,y:y+4.8,s:`${String(f.q).padStart(2,'0')} Un. de ${nm(f.m.toFixed(2))} m FITA DE LED`,size:2.7,bold:true,italic:true,color:'#000000'},
-      {t:'text',x:31,y:y+9.2,s:`com 1 rabicho de ${nm(RAB.toFixed(2))} m de fio (vermelho + preto)`,size:2.4,italic:true,color:'#000000'},
-      {t:'text',x:147,y:y+7.6,s:`${f.q}x REATOR ${f.r}W`,size:3.3,bold:true,italic:true,color:'#e03131',anchor:'end'});y+=13.5});
-   if(FT.grupos.length>6)P.push({t:'text',x:14,y:y+2,s:`+ ${FT.grupos.length-6} medida(s) — ver a RM`,size:2.3,color:'#c92a2a'}),y+=4;
-   P.push({t:'text',x:82,y:y+3.5,s:'FITA LED BRANCO QUENTE 3000K 12V',size:3,bold:true,italic:true,color:'#000000',anchor:'middle'});y+=8;
-   // trechos
-   const cols=[['TRECHO',62],['MEDIDAS (MM)',40],['LED',18],['FITAS',16]];let x=14;cols.forEach(([h,w])=>{P.push({t:'rect',x,y,w,h:4.4,fill:'#495057',stroke:'#000000',lw:0.15},{t:'text',x:x+w/2,y:y+3.2,s:h,size:2,bold:true,color:'#ffffff',anchor:'middle'});x+=w});
-   T.forEach((t,i)=>{if(y>130)return;y+=4.4;let x2=14;const nf=t.lens.reduce((a,l)=>a+Math.max(1,Math.ceil(l/5000-1e-9)),0);const v=[t.nome,t.lens.map(f0).join(' + '),nm((t.lens.reduce((a,b)=>a+b,0)/1000).toFixed(2))+' m',String(nf)];cols.forEach(([h,w],k)=>{P.push({t:'rect',x:x2,y,w,h:4.4,fill:i%2?'#ffffff':'#f8f9fa',stroke:'#000000',lw:0.1},{t:'text',x:k?x2+w/2:x2+1.2,y:y+3.1,s:fit(v[k],w-2,2.1),size:2.1,bold:k>=2,color:'#000000',anchor:k?'middle':undefined});x2+=w})});
+   // reatores: cada grupo escolhido na tela = 1 circuito (as fitas das peças do grupo vão no mesmo reator)
+   const idx0=pages.length;let y=42,PP=P;const novaF=()=>{PP=[];frame(PP,ctx,{setor:'ELÉTRICA'});bobsTit(PP,'CANTONEIRA COM ILUMINAÇÃO — LED (continuação)','');pages.push(PP);tags.push('ELÉTRICA');y=42};
+   P.push({t:'text',x:14,y:y+3,s:'LIGAÇÃO DOS REATORES (PEÇAS QUE VÃO JUNTAS EM CADA REATOR)',size:2.8,bold:true,color:'#000000'});y+=6;
+   const tr=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+   GR.forEach(g=>{const nm2=g.pecas.map(p=>`${tr(p.nome.replace(/^Item \d+ — /,''),30)}${p.n>1?' ('+(p.k+1)+')':''} ${f0(p.len)}`);const hL=g.linhas.length;const hh=12+hL*4.6+Math.ceil(nm2.length/2)*3.4;
+     if(y+hh>(PP===P?140:158))novaF();
+     PP.push({t:'rect',x:14,y,w:136,h:hh,r:1.5,fill:'#ffffff',stroke:'#adb5bd',lw:0.35},{t:'rect',x:14,y,w:136,h:5.6,r:1.5,fill:'#fff4e6',stroke:'#e8590c',lw:0.3},
+       {t:'text',x:17,y:y+4,s:`REATOR ${g.num}`,size:3,bold:true,color:'#d9480f'},{t:'text',x:147,y:y+4.1,s:`${g.reat.length}x REATOR DE ${g.reat[0]}W${g.reat.length>1?' (dividir)':''} • ${nm(g.W.toFixed(1))} W`,size:2.8,bold:true,italic:true,color:'#e03131',anchor:'end'});
+     bLedRolo(PP,22,y+9.5+hL*1.5,4);
+     g.linhas.forEach((l,k)=>PP.push({t:'text',x:40,y:y+10+k*4.6,s:`${String(l.q).padStart(2,'0')} Un. de ${nm(l.m.toFixed(2))} m FITA DE LED com 1 rabicho de ${nm(RAB.toFixed(2))} m`,size:2.6,bold:true,italic:true,color:'#000000'}));
+     nm2.forEach((t,k)=>PP.push({t:'text',x:40+(k%2)*54,y:y+10.6+hL*4.6+Math.floor(k/2)*3.4,s:'• '+t,size:2,color:'#495057'}));
+     y+=hh+2});
+   PP.push({t:'text',x:82,y:Math.min(y+3.5,PP===P?141:160),s:'FITA LED BRANCO QUENTE 3000K 12V',size:3,bold:true,italic:true,color:'#000000',anchor:'middle'});
    bCantIlusFio(P,156,42,128,98,RAB,FT.grupos[0]);
    // totais
    const yb=144;[['TOTAL DE FITA',`${nm(m.toFixed(2))} m (+20% = ${nm((m*1.2).toFixed(2))} m)`],['ROLOS DE LED',`${rolos} rolo(s) de 5 m`],['REATORES 12 V',Object.entries(c).sort((a,b)=>a[0]-b[0]).map(([w,q])=>`${q} x ${w} W`).join(' + ')],['RABICHOS',`${nF} x ${nm(RAB.toFixed(2))} m (verm. + preto)`]]
      .forEach(([a,b],i)=>P.push({t:'rect',x:14+i*68,y:yb,w:66,h:11,r:1.5,fill:i===1?'#fff4e6':'#f8f9fa',stroke:i===1?'#e8590c':'#adb5bd',lw:0.4},{t:'text',x:17+i*68,y:yb+4.4,s:a,size:2.3,bold:true,color:'#495057'},{t:'text',x:17+i*68,y:yb+9,s:fit(b,62,3),size:3,bold:true,color:'#000000'}));
-   P.push({t:'text',x:14,y:160,s:`Peça com mais de 5 m: dividir em fitas iguais, cada uma com o seu rabicho e o seu reator. Reator pela potência da fita + 25% (${BCANT_REAT.slice(0,4).join(' / ')} W).`,size:2.4,color:'#000000'});
-   pages.push(P);tags.push('ELÉTRICA')}
+   P.push({t:'text',x:14,y:160,s:`1 fita + 1 rabicho por peça (peça com mais de 5 m: fitas iguais). As fitas do mesmo grupo vão no mesmo reator: potência do grupo + 25% (${BCANT_REAT.join(' / ')} W).`,size:2.4,color:'#000000'});
+   pages.splice(idx0,0,P);tags.splice(idx0,0,'ELÉTRICA')}
   const bars=bobsPlano(null,ctx,pages,tags,[['CANTONEIRA ALUMÍNIO 25x25 PRETA',lens.map(len=>({len})),'#1a1a1a',BOBS.cantBarra]],'PLANO DE CORTE — CANTONEIRA 25x25');
   xfPaginas(ctx,'#xfB',pages,tags);
   const N=[{k:'bobs|cant25',desc:'Cantoneira de alumínio 25x25 x 1,00 preta — barra 3 m',q:bars['CANTONEIRA ALUMÍNIO 25x25 PRETA']||Math.ceil(m/3),un:'un',uso:`${nm(m.toFixed(2))} m em ${lens.length} peça(s)`,busca:{must:['CANTONEIRA DE ALUMINIO 25X25','1,00MM','PRETA']}},
     {k:'bobs|cob',desc:'Fita LED COB 12 V 12 W/m 3000K',q:Math.round(m*1.2*100)/100,un:'m',uso:`${nF} fita(s): ${nm(m.toFixed(2))} m + 20% de sobra (${rolos} rolo(s) de 5 m) — ${nm(W.toFixed(1))} W`,busca:{must:['FITA LED','COB','3000K']}},
-    ...Object.entries(c).map(([w,q])=>({k:`fonte|${w}`,desc:`Reator ${w} W 12 V IP67`,q,un:'un',uso:`1 por fita de LED (potência da fita + 25%)`,busca:{must:['REATOR',`${w}W`,'IP67']}})),
+    ...Object.entries(c).map(([w,q])=>({k:`fonte|${w}`,desc:`Reator ${w} W 12 V IP67`,q,un:'un',uso:`1 por grupo de peças (potência do grupo + 25%)`,busca:{must:['REATOR',`${w}W`,'IP67']}})),
     {k:'fio|1.5|preto',desc:'Cabo flexível 1,5 mm preto',q:Math.round(nF*1.5*100)/100,un:'m',uso:`rabichos de 1,5 m (${nF} fita(s))`,busca:{must:['CABO FLEXIVEL','PRETO','01,50MM']}},{k:'fio|1.5|verm',desc:'Cabo flexível 1,5 mm vermelho',q:Math.round(nF*1.5*100)/100,un:'m',uso:`rabichos de 1,5 m (${nF} fita(s))`,busca:{must:['CABO FLEXIVEL','VERMELHO','01,50MM']}}];
   const mx=Math.max(...lens);const prod={tipo:'estrutura',mat:N,anc:{peca:'CANTONEIRA',auto:0,onde:'colada / parafusada embaixo dos requadros'},semAnc:true,nome:ctx.descItem,W:mx,H:25,D:25,un:1,
     volumes:[{desc:'CANTONEIRAS 25x25 COM LED',cont:`${lens.length} peça(s) — ${nm(m.toFixed(2))} m com LED COB 3000K`,dims:`${f0(mx)} x 25 x 25`,q:1,kg:m*0.13,draw:{rects:[{x0:0,y0:0,x1:mx,y1:25,cor:'#1a1a1a'}]}},{desc:'REATORES',cont:Object.entries(c).map(([w,q])=>`${q} x ${w} W`).join(' + '),dims:'—',q:1,kg:0,draw:null}],
@@ -8793,7 +8811,7 @@ function limpaTipo(tipo){matUlt=null;fpBrancas=[];arqExcl=[];volEd=volEdNovo();r
   if(tipo==='estrutura'){dSrc=null;dModel=null;dHist=[];dPrevModels=[];$('#dTxt').value='';$('#dAlt').value='';$('#dInfo').innerHTML='';$('#dDraw').innerHTML='';$('#dPecas').innerHTML='';$('#dDropTxt').textContent='Toque para escolher o PDF';$('#dAltBox').hidden=true;$('#dResCard').hidden=true;dBotao()}
   if(tipo==='bobs'){bobs={pecas:[bobsModelo('m1')]};xfPut('#xfB',[]);setBModo('req')}
   if(tipo==='bobscomp'){bComp=[{len:1000,q:1}];xfPut('#xfB',[]);setBModo('comp')}
-  if(tipo==='bobscant'){bCantExtra=[];xfPut('#xfB',[]);setBModo('cant')}
+  if(tipo==='bobscant'){bCantExtra=[];bCantGrp={};xfPut('#xfB',[]);setBModo('cant')}
   if(tipo==='bobstela'){bTela=[{nome:'TESTEIRA EM TELA',q:1,L:3000,H:800,rec:true,Hb:600,La:2200,Lt:200,junta:'nao'}];xfPut('#xfB',[]);setBModo('tela')}
   if(tipo==='branco')brLimpa();if(tipo==='adesivo'&&typeof adLimpa==='function')adLimpa();if(tipo==='placa'&&typeof plLimpa==='function')plLimpa();if(tipo==='totem'&&typeof ttLimpa==='function')ttLimpa();if(tipo==='toldo'&&typeof tdLimpa==='function')tdLimpa();if(tipo==='cotas'&&typeof ctLimpa==='function')ctLimpa();if(tipo==='modelo3d'){mSrc=null;mBytes=null;mPecas=[];$('#mInfo').innerHTML='';$('#mDropTxt').textContent='Toque para escolher o arquivo 3D (.stl ou .obj)';$('#mResCard').hidden=true}}
 // ---------- barra do pedido (aparece nas abas de trabalho) ----------
@@ -8829,7 +8847,7 @@ function capturaEstado(tipo){
   if(tipo==='bobs')return{estado:{bobs:JSON.parse(JSON.stringify(bobs)),inputs:capInputs(['#bCard','#bCard2']),xf:xfLer('#xfB')},desc:$('#bDesc').value.trim()||'REQUADRO DO BALCÃO BOBS',resumo:bobs.pecas.map(p=>f0(p.W)+'x'+f0(p.H)).join(' + '),lens:bobsLens('bobs')};
   if(tipo==='bobscomp')return{estado:{bComp:JSON.parse(JSON.stringify(bComp)),inputs:capInputs(['#bCompCard']),xf:xfLer('#xfB')},desc:$('#bcDesc').value.trim()||'COMPLEMENTO 30X30 BOBS',resumo:bComp.filter(c=>c.len>0).map(c=>`${c.q||1}x ${f0(c.len)}`).join(' + ')+' mm',lens:bobsLens('bobscomp')};
   if(tipo==='bobstela')return{estado:{bTela:JSON.parse(JSON.stringify(bTela)),inputs:capInputs(['#bTelaCard']),xf:xfLer('#xfB')},desc:$('#btDesc').value.trim()||'TESTEIRAS EM TELA BOBS',resumo:bTela.map(q=>`${q.q||1}x ${f0(q.L)}x${f0(q.H)}`).join(' + ')+' (tela 5x5)'};
-  if(tipo==='bobscant'){const T=bobsTrechos();const tot=T.reduce((a,t)=>a+t.lens.reduce((x,v)=>x+v,0),0);return{estado:{bCantExtra:JSON.parse(JSON.stringify(bCantExtra)),inputs:capInputs(['#bCantCard']),xf:xfLer('#xfB')},desc:$('#bkDesc').value.trim()||'CANTONEIRA COM ILUMINAÇÃO BOBS',resumo:`${String((tot/1000).toFixed(2)).replace('.',',')} m com LED COB 3000K`}}
+  if(tipo==='bobscant'){const T=bobsTrechos();const tot=T.reduce((a,t)=>a+t.lens.reduce((x,v)=>x+v,0),0);return{estado:{bCantExtra:JSON.parse(JSON.stringify(bCantExtra)),bCantGrp:JSON.parse(JSON.stringify(bCantGrp)),inputs:capInputs(['#bCantCard']),xf:xfLer('#xfB')},desc:$('#bkDesc').value.trim()||'CANTONEIRA COM ILUMINAÇÃO BOBS',resumo:`${String((tot/1000).toFixed(2)).replace('.',',')} m com LED COB 3000K`}}
   if(tipo==='placa')return{estado:{plFundo:JSON.parse(JSON.stringify(plFundo)),plFrente:JSON.parse(JSON.stringify(plFrente)),plVar:JSON.parse(JSON.stringify(plVar)),plFontCustom:/^custom\|/.test(plFontKey)?plFontesCustom.find(f=>f.key===plFontKey)||null:null,plArteImg:plArqs[0]?plArqs[0].img:plArteImg,plArqs:plArqs.map((v,i)=>({img:v.img,aw:v.aw,ah:v.ah,q:v.q,arte:i===0?null:v.arte})),plSrc,plFontKey,inputs:capInputs(['#tab-placa']),xf:xfLer('#xfPl')},fonte:(()=>{const a0=plArqs[0]&&plArqs[0].arte;return a0?{nome:a0.nome,b64:a0.b64,tipoArq:a0.tipo}:null})(),desc:$('#plDesc').value.trim()||'PLACA DE SINALIZAÇÃO',resumo:`${f0(num($('#plL').value))} x ${f0(num($('#plA').value))} mm • ${plFundoNome()} • ${plFrenteNome()}`};
   if(tipo==='toldo'){const T=tdListaLer();return{estado:{inputs:capInputs(['#tab-toldo']),tdSer,tdLista:JSON.parse(JSON.stringify(tdLista)),xf:xfLer('#xfTd')},desc:$('#tdDesc').value.trim()||'TOLDO MADERO PADRÃO',resumo:`${T.reduce((a,t)=>a+t.q,0)} toldo(s): ${T.map(t=>`${t.q}x ${f0(t.L)}`).join(' + ')} mm`}}
   if(tipo==='totem')return{estado:{inputs:capInputs(['#tab-totem']),ttCh,xf:xfLer('#xfTt')},desc:$('#ttDesc').value.trim()||'TOTEM',resumo:`${TT_MOD[$('#ttMod').value]||''} ${f0(num($('#ttPL').value))} x ${f0(num($('#ttH').value))} mm`};
@@ -8872,7 +8890,7 @@ async function itemAbrir0(it,mostrar){const E=await lerJSON(it.estadoId);if(!E)t
   if(it.tipo==='bobs'){bobs=JSON.parse(JSON.stringify(E.bobs||{pecas:[bobsModelo('m1')]}));if(E.bobs&&E.bobs.comp&&E.bobs.comp.length&&!(E.bComp))bComp=JSON.parse(JSON.stringify(E.bobs.comp));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('req');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='bobscomp'){bComp=JSON.parse(JSON.stringify(E.bComp||[{len:1000,q:1}]));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('comp');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='bobstela'){bTela=JSON.parse(JSON.stringify(E.bTela||[]));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('tela');if(mostrar){irAba('bobs');bobsRender()}}
-  if(it.tipo==='bobscant'){bCantExtra=JSON.parse(JSON.stringify(E.bCantExtra||[]));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('cant');if(mostrar){irAba('bobs');bobsRender()}}
+  if(it.tipo==='bobscant'){bCantExtra=JSON.parse(JSON.stringify(E.bCantExtra||[]));bCantGrp=JSON.parse(JSON.stringify(E.bCantGrp||{}));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('cant');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='placa'){plFundo={...plFundo,...(E.plFundo||{})};plFrente={...plFrente,...(E.plFrente||{})};plArteImg=E.plArteImg||null;plSrc=E.plSrc||'arq';plFontKey=E.plFontKey||'arimo|700Bold';const I0=E.inputs||{};plVar=E.plVar&&E.plVar.length?JSON.parse(JSON.stringify(E.plVar)):[{txt:I0.plTxt||'',q:Math.max(1,Math.round(num(I0.plUn||'1'))||1),dx:0,dy:0}];plVarSel=0;if(E.plFontCustom&&!plFontesCustom.some(f=>f.key===E.plFontCustom.key))plFontesCustom.push(E.plFontCustom);putInputs(E.inputs);xfPut('#xfPl',E.xf||[]);try{await plFonteCarrega(plFontKey)}catch(e){};plTxtUI();plArte=F&&F.b64?{nome:F.nome,b64:F.b64,tipo:F.tipoArq||''}:null;plArqs=E.plArqs&&E.plArqs.length?E.plArqs.map((v,i)=>({...v,arte:i===0?plArte:v.arte})):[{arte:plArte,img:plArteImg,aw:0,ah:0,q:1}];plArqSel=0;plArqSync();plUnSync();plUI();if(mostrar){irAba('placa');plRender()}}
   if(it.tipo==='toldo'){tdLimpa();putInputs(E.inputs);tdSer=E.tdSer||null;tdLista=E.tdLista&&E.tdLista.length?E.tdLista:[{L:'',q:''}];tdListaUI();xfPut('#xfTd',E.xf||[]);tdSerUI();tdInfo();if(mostrar){irAba('toldo');tdRender()}}
   if(it.tipo==='totem'){ttLimpa();putInputs(E.inputs);ttCh=E.ttCh||null;xfPut('#xfTt',E.xf||[]);ttUI();if(ttCh&&$('#ttChInfo'))$('#ttChInfo').innerHTML=`<span class="note" style="color:#2b8a3e;margin:0">✓ ${esc(ttCh.nome||'contorno')}</span> <button type="button" class="btn ghost sm" id="ttChTira">Tirar</button>`;if(mostrar){irAba('totem');ttRender()}}
