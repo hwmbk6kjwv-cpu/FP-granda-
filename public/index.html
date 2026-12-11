@@ -3196,12 +3196,12 @@ $('#ledAdj').addEventListener('change',e=>{const q=e.target.closest('[data-lq]')
 function resetOut(){if(typeof l3dPrevAgenda==='function')l3dPrevAgenda();lastPdf=null;lDoc=null;if($('#lPgPick')){$('#lPgPick').innerHTML='';$('#lFichasT').hidden=true}$('#gerar').textContent='Gerar FP';$('#ledAdj').hidden=true;$('#baixar').hidden=true;$('#prodFiles').hidden=true;prodFiles=[]}
 let srcBytes=null;
 $('#pdfIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;await carregaLetra(f.name,new Uint8Array(await f.arrayBuffer()));e.target.value=''};
-async function carregaLetra(nome,bytes){resetOut();const f={name:nome};
+async function carregaLetra(nome,bytes,opts){resetOut();const f={name:nome};
   $('#dropTxt').textContent='Lendo '+f.name+'…';$('#fileInfo').innerHTML='';
   try{srcBytes=bytes.slice();
     const r=await readPdf(bytes.slice());
     src={name:f.name,...r};ledAdj={};ledFonte={};ledFonteW={};setTimeout(()=>{try{comUI()}catch(e){}},0);
-    MC=null;{const cs=mcCores(r.paths);if(cs.length>=2){setTimeout(()=>{mcPergunta(cs);$('#fileInfo').insertAdjacentHTML('beforeend',`<div class="msg warn">Este PDF tem ${cs.length} cores — escolha se mantém as cores no quadro <b>"Cores do PDF"</b>, logo abaixo do tipo de letra.</div>`)},0)}else mcUI()}
+    MC=null;if(opts&&opts.mc){MC=JSON.parse(JSON.stringify(opts.mc));setTimeout(()=>{try{mcUI()}catch(e){}},0)}else{const cs=mcCores(r.paths);if(cs.length>=2){setTimeout(()=>{mcPergunta(cs);$('#fileInfo').insertAdjacentHTML('beforeend',`<div class="msg warn">Este PDF tem ${cs.length} cores — escolha se mantém as cores no quadro <b>"Cores do PDF"</b>, logo abaixo do tipo de letra.</div>`)},0)}else mcUI()}
     $('#drop').classList.add('has');$('#dropTxt').textContent='✓ '+f.name;
     if(!r.polys.length)$('#fileInfo').innerHTML='<div class="msg err">Não encontrei nenhuma linha vetorial nesse PDF.</div>';
     else{const b=bbox(r.polys);$('#fileInfo').innerHTML=`<div class="msg ok">${r.polys.length} contorno(s) lido(s) — ${fmt(b.w)} × ${fmt(b.h)} mm</div>`+r.warnings.map(w=>`<div class="msg warn">${esc(w)}</div>`).join('')}
@@ -6367,7 +6367,7 @@ async function parse3MF(buf){const z=await JSZip.loadAsync(buf);const f=Object.k
    ACMs presos por cantoneira de alumínio 12x12 preta no fundo do vão + fita VHB 15 mm + brocante philips 4,2 x 13 (1/2").
    Cantoneira de alumínio 25x25 com LED COB 3000K embaixo, na largura de todos os requadros + complementos 30x30. */
 const BOBS={mold:30,folga:2,bc:{l:25.4,e:3.175},rip:{p:15,ini:22,gap:20},quad:{q:20,gap:8.5,mg:22},paraf:250,cobW:12,sangria:20,barra:6000,cantBarra:3000,serra:3};
-const BOBS_TIPOS={ripado:'Ripado metalon 15x15',quad:'ACM quadriculado',acm:'ACM inteiro (adesivado)',vazio:'Aberto (sem elemento)'};
+const BOBS_TIPOS={ripado:'Ripado metalon 15x15',quad:'ACM quadriculado',acm:'ACM inteiro',vazio:'Aberto (sem elemento)'};
 const BOBS_COR={ripado:'#f76707',quad:'#862e9c',acm:'#adb5bd'};
 function bobsModelo(m){return m==='m2'?{modelo:'m2',W:1710,H:870,cols:[{w:297,tipo:'quad'},{w:861,tipo:'acm'},{tipo:'ripado'}]}
   :{modelo:'m1',W:1740,H:866,cols:[{w:794,tipo:'quad',trava:{h:395,cima:'ripado'}},{tipo:'acm'}]}}
@@ -6378,15 +6378,18 @@ const bEhC=p=>p&&p.forma==='C';
 const bCantN=p=>bLados(p).length*2*CANT_ENC.porTubo;
 // tubos 30x30 de uma peça em C (x0,y0,x1,y1)
 function bTubosC(p){const M=BOBS.mold;const xl=p.abre==='esq'?p.W-M:0;return[[0,p.H-M,p.W,p.H],[0,0,p.W,M],[xl,M,xl+M,p.H-M]]}
-let bobs={pecas:[bobsModelo('m1')]};let bComp=[{len:1000,q:1}];let bCantExtra=[];let bCantGrp={};let bModo='req';
+let bobs={pecas:[bobsModelo('m1')]};let bComp=[{len:1000,q:1}];let bCantExtra=[];let bCantGrp={};
+// artes dos ACMs adesivados (por vão): id -> {name,type,b64}
+let bAdArq={};
+const bAdCfg=a=>({on:!(a&&a.on===false),arq:a&&a.arq||null}); // padrão: ACM inteiro é adesivado (como antes)let bModo='req';
 let bobsBuild=null,bobsSel='',bobsFiles=[],bobsAll=[];
 // ---------- geometria ----------
 function bobsEspacos(p){const EC=bEhC(p);if(EC&&!(p.cols||[]).length)return{esp:[],div:[],trav:[],ws:[]};const M=BOBS.mold,n=p.cols.length;const util=p.W-(EC?1:2)*M-(n-1)*M;let soma=0;
   const ws=p.cols.map((c,i)=>{if(i===n-1)return Math.max(50,util-soma);const w=Math.max(50,+c.w||0);soma+=w;return w});
   const out=[],div=[],trav=[];let x=EC&&p.abre==='esq'?0:M;const Hi=p.H-2*M;
   p.cols.forEach((c,i)=>{const w=ws[i];
-    if(c.trava&&c.trava.h>0&&c.trava.h<Hi-M-50){const h=c.trava.h;out.push({x,y:M,w,h,tipo:c.tipo,col:i,pos:'baixo'});out.push({x,y:M+h+M,w,h:Hi-h-M,tipo:c.trava.cima||'ripado',col:i,pos:'cima'});trav.push({x,y:M+h,w})}
-    else out.push({x,y:M,w,h:Hi,tipo:c.tipo,col:i,pos:''});
+    if(c.trava&&c.trava.h>0&&c.trava.h<Hi-M-50){const h=c.trava.h;out.push({x,y:M,w,h,tipo:c.tipo,col:i,pos:'baixo',ad:c.ad});out.push({x,y:M+h+M,w,h:Hi-h-M,tipo:c.trava.cima||'ripado',col:i,pos:'cima',ad:c.trava.ad});trav.push({x,y:M+h,w})}
+    else out.push({x,y:M,w,h:Hi,tipo:c.tipo,col:i,pos:'',ad:c.ad});
     x+=w;if(i<n-1){div.push({x,y:M,h:Hi});x+=M}});
   return{esp:out,div,trav,ws}}
 function bobsRipas(RH){const e=BOBS.bc.e,P=BOBS.rip;const hi=RH-2*e;let n=Math.max(1,Math.round((hi-2*P.ini+P.gap)/(P.p+P.gap)));const g=n>1?(hi-2*P.ini-n*P.p)/(n-1):0;
@@ -6519,14 +6522,14 @@ function bobsFolhas(){if(bModo==='tela')return bobsTelaFolhas();if(bModo==='comp
       bobsFiles.push({name:`VAO ${vid(el)} - ${el.tipo==='quad'?'ACM QUADRICULADO':'ACM INTEIRO'} ${f0(el.W)}x${f0(el.H)}${un>1?` (${un} UN)`:''}.pdf`,label:`Router — vão ${vid(el)}: ${BOBS_TIPOS[el.tipo]} ${f1(el.W)} x ${f1(el.H)} mm`,vec:[{color:RC['CORTE EXTERNO'],polys},...(inn.length?[{color:RC['CORTE INTERNO'],polys:inn}]:[])]})});
     pages.filter(P=>P._setor==='ROUTER').forEach(P=>legend(P,{setor:'ROUTER'},[{cor:RC['CORTE EXTERNO'],legenda:'CORTE EXTERNO (medida final)',noOff:true,offset:0,polys:[1]},{cor:RC['CORTE INTERNO'],legenda:'CORTE INTERNO (quadrados vazados)',noOff:true,offset:0,polys:[1]}]))}
   // ===== IMPRESSÃO + P1: adesivo fosco nos ACMs inteiros =====
-  const ades=acms.filter(e=>e.tipo==='acm');const SG=BOBS.sangria;
+  const ades=acms.filter(e=>e.tipo==='acm'&&bAdCfg(e.ad).on);const SG=BOBS.sangria;
   if(ades.length){const CI='#1c7ed6',CS='#d6336c';
     {const P=[];frame(P,ctx,{setor:'IMPRESSÃO'});P.push({t:'text',x:18,y:31,s:`${un}X`,size:7,bold:true,italic:true,color:'#000000'});
      tit(P,'IMPRESSÃO — ADESIVO FOSCO PARA O ACM INTEIRO',`IMPRIMIR EM ADESIVO (VINIL) BRANCO FOSCO • ARTE BOBS APROVADA • SANGRIA DE ${SG} MM EM CADA LADO`);
      let tot=0;const rows=ades.map(el=>{const w=el.W+2*SG,h=el.H+2*SG,a=w*h/1e6*un;tot+=a;return[`Vão ${vid(el)}`,`${f1(el.W)} x ${f1(el.H)}`,`${f0(w)} x ${f0(h)}`,String(un),f2(a)]});
      tabela(P,[['VÃO',22],['MEDIDA FINAL (ACM)',44],[`IMPRIMIR (+${SG} MM CADA LADO)`,50],['QTD.',14],['m²',20]],rows,14,44,5.2,CI);
      const yT=44+5.2*(rows.length+1)+4;P.push({t:'text',x:14,y:yT,s:`TOTAL A IMPRIMIR: ${f2(tot)} m²  •  ${ades.length*un} peça(s) de adesivo`,size:3,bold:true,color:CI});
-     [['MATERIAL','Adesivo (vinil) BRANCO FOSCO — impressão em adesivo FOSCO'],['ACABAMENTO','Fosco. Sem laminação brilho.'],['ARTE','Layout Bobs aprovado pelo cliente — conferir cores antes de imprimir'],['SANGRIA',`${SG} mm em cada lado (refila rente ao ACM na aplicação — ver P1)`],['ARQUIVO','PDF 1:1 de cada vão com o contorno da impressão e a linha de refile']]
+     [['MATERIAL','Adesivo (vinil) BRANCO FOSCO — impressão em adesivo FOSCO'],['ACABAMENTO','Fosco. Sem laminação brilho.'],['ARTE',(()=>{const nm=ades.map(el=>{const A=bAdCfg(el.ad).arq&&bAdArq[bAdCfg(el.ad).arq];return A?`vão ${vid(el)}: ${A.name}`:''}).filter(Boolean);return nm.length?'Arquivo enviado (na lista de arquivos) — '+nm.join(' • '):'Layout Bobs aprovado pelo cliente — conferir cores antes de imprimir'})()],['SANGRIA',`${SG} mm em cada lado (refila rente ao ACM na aplicação — ver P1)`],['ARQUIVO','PDF 1:1 de cada vão com o contorno da impressão e a linha de refile']]
        .forEach(([a,b],i)=>P.push({t:'text',x:170,y:48+i*7,s:a+':',size:2.6,bold:true,color:'#000000'},{t:'text',x:170,y:51.4+i*7,s:fit(b,114,2.5),size:2.5,color:'#1864ab'}));
      // miniaturas com sangria
      const n=ades.length,bw=Math.min(60,268/n),y0=Math.max(yT+8,92);ades.forEach((el,k)=>{const w=el.W+2*SG,h=el.H+2*SG;const ss=Math.min((bw-10)/w,(150-y0)/h);const cx=14+k*bw+(bw-w*ss)/2;
@@ -6534,7 +6537,8 @@ function bobsFolhas(){if(bModo==='tela')return bobsTelaFolhas();if(bModo==='comp
          {t:'text',x:cx+w*ss/2,y:y0+h*ss+4,s:`VÃO ${vid(el)}`,size:2.3,bold:true,color:'#000000',anchor:'middle'})});
      P.push({t:'rect',x:14,y:156,w:5,h:3,fill:'#e7f5ff',stroke:CI,lw:0.3},{t:'text',x:21,y:158.4,s:'ÁREA IMPRESSA (com sangria)',size:2.2,color:'#000000'},{t:'line',x1:80,y1:157.5,x2:86,y2:157.5,color:CS,w:0.3,dash:[1,0.7]},{t:'text',x:88,y:158.4,s:'LINHA DE REFILE = medida final do ACM',size:2.2,color:'#000000'});
      add(P,'IMPRESSÃO')}
-    ades.forEach(el=>{const w=el.W+2*SG,h=el.H+2*SG;
+    ades.forEach(el=>{const w=el.W+2*SG,h=el.H+2*SG;const A=bAdCfg(el.ad).arq&&bAdArq[bAdCfg(el.ad).arq];
+      if(A)bobsFiles.push({name:`ARTE ADESIVO - VAO ${vid(el)} - ${A.name}`,label:`Arte do adesivo — vão ${vid(el)}: ${A.name} (arquivo enviado)`,raw:{b64:A.b64,type:A.type||''}});
       bobsFiles.push({name:`IMPRESSAO ADESIVO FOSCO - VAO ${vid(el)} ${f0(w)}x${f0(h)} (sangria ${SG}mm)${un>1?` (${un} UN)`:''}.pdf`,label:`Impressão — vão ${vid(el)}: adesivo fosco ${f0(w)} x ${f0(h)} mm (com sangria)`,
         vec:[{color:'#1c7ed6',polys:[[[0,0],[w,0],[w,h],[0,h]]]},{color:'#d6336c',polys:[[[SG,SG],[SG+el.W,SG],[SG+el.W,SG+el.H],[SG,SG+el.H]]]}]})});
     // P1: aplicação
@@ -6607,7 +6611,7 @@ function bobsProd(C,un,ctx,X){const N=[];const nm=v=>String(v).replace('.',',');
   if(bars['METALON 15x15 #0,95'])N.push({k:'bobs|m15',desc:'Metalon galvanizado 15x15 #0,95 — barra 6 m',q:bars['METALON 15x15 #0,95'],un:'un',uso:'ripas dos ripados',busca:{must:['METALON GALVANIZADO 15X15','0,95MM']}});
   const aQ=X.acms.filter(e=>e.tipo!=='quad').reduce((a,e)=>a+e.W*e.H,0)/1e6*un;if(aQ>0)N.push({k:'bobs|acm',desc:'ACM branco fosco 3 mm 1500 x 5000',m2:aQ*1.15,un:'un',uso:`ACM inteiro (adesivado): ${f2(aQ)} m² + 15% de perda`,busca:{must:['ACM BRANCO FOSCO','1500 X 5000','03MM']}});
   const aR=X.acms.filter(e=>e.tipo==='quad').reduce((a,e)=>a+e.W*e.H,0)/1e6*un;if(aR>0)N.push({k:'bobs|acmroxo',desc:'ACM roxo brilho 3 mm 1220 x 5000 — ref. de cor HP822 (Alumbrasil)',m2:aR*1.15,un:'un',uso:`ACM quadriculado (já na cor, sem pintura): ${f2(aR)} m² + 15% de perda`,busca:{must:['ACM ROXO BRILHO','1220 X 5000','03MM'],want:['HP822']}});
-  const aA=X.acms.filter(e=>e.tipo==='acm').reduce((a,e)=>a+e.W*e.H,0)/1e6*un;if(aA>0)N.push({k:'bobs|ades',desc:'Adesivo impresso FOSCO (ACM inteiro)',q:Math.round(X.acms.filter(e=>e.tipo==='acm').reduce((a,e)=>a+(e.W+2*BOBS.sangria)*(e.H+2*BOBS.sangria),0)/1e6*un*100)/100,un:'m²',uso:`ACM inteiro: ${f2(aA)} m² + sangria de ${BOBS.sangria} mm`,busca:{must:['ADESIVO IMPRESSO']}});
+  const aA=X.acms.filter(e=>e.tipo==='acm'&&bAdCfg(e.ad).on).reduce((a,e)=>a+e.W*e.H,0)/1e6*un;if(aA>0)N.push({k:'bobs|ades',desc:'Adesivo impresso FOSCO (ACM inteiro)',q:Math.round(X.acms.filter(e=>e.tipo==='acm'&&bAdCfg(e.ad).on).reduce((a,e)=>a+(e.W+2*BOBS.sangria)*(e.H+2*BOBS.sangria),0)/1e6*un*100)/100,un:'m²',uso:`ACM inteiro: ${f2(aA)} m² + sangria de ${BOBS.sangria} mm`,busca:{must:['ADESIVO IMPRESSO']}});
   N.push({k:'bobs|cant12',desc:`Cantoneira de alumínio 12x12 x 0,90 preta — barra ${BOBS.cantBarra/1000} m`,q:Math.ceil(X.fix.cant/(BOBS.cantBarra/1000)),un:'un',uso:`fundo dos vãos de ACM: ${nm(X.fix.cant.toFixed(2))} m`,busca:{must:['CANTONEIRA DE ALUMINIO 12X12','0,90MM','PRETA']}});
   if(X.fix.vhb>0)N.push({k:'bobs|vhb',desc:'Fita VHB 4910 15 mm (rolo 33 m)',q:Math.round(X.fix.vhb/33*100)/100,un:'un',uso:`face das cantoneiras: ${nm(X.fix.vhb.toFixed(2))} m`,busca:{must:['VHB 4910','15MM']}});
   // fixação do requadro no balcão: parafuso fixer 4,5 x 45 em cima e embaixo, a cada ~300 mm (vai na PI)
@@ -6649,14 +6653,22 @@ function bobsUI0(){const B=bobs;
         ${c.trava?`<div><label class="f">Elemento de cima</label><select data-bc="${ci}" data-ck="cima">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${(c.trava.cima||'ripado')===k?' selected':''}>${v}</option>`).join('')}</select></div>`:`<div><label class="f">Elemento</label><select data-bc="${ci}" data-ck="tipo">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${c.tipo===k?' selected':''}>${v}</option>`).join('')}</select></div>`}
         <div><label class="f">Trava horizontal</label><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" data-bc="${ci}" data-ck="trava"${c.trava?' checked':''}> dividir em cima / embaixo</label></div>
         ${c.trava?`<div><label class="f">Altura do vão de baixo (mm)</label><input type="number" inputmode="decimal" data-bc="${ci}" data-ck="th" value="${c.trava.h}"></div>`:'<div></div>'}</div>
-      ${c.trava?`<div class="g4"><div></div><div><label class="f">Elemento de baixo</label><select data-bc="${ci}" data-ck="tipo">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${c.tipo===k?' selected':''}>${v}</option>`).join('')}</select></div><div class="note" style="align-self:end">vão de cima: ${Math.round(p.H-2*BOBS.mold-BOBS.mold-c.trava.h)} mm</div><div></div></div>`:''}</div>`).join('')}
+      ${c.trava&&(c.trava.cima==='acm')?bAdUI(ci,'c',c.trava.ad,'de cima'):''}${!c.trava&&c.tipo==='acm'?bAdUI(ci,'',c.ad,''):''}
+      ${c.trava?`<div class="g4"><div></div><div><label class="f">Elemento de baixo</label><select data-bc="${ci}" data-ck="tipo">${Object.entries(BOBS_TIPOS).map(([k,v])=>`<option value="${k}"${c.tipo===k?' selected':''}>${v}</option>`).join('')}</select></div><div class="note" style="align-self:end">vão de cima: ${Math.round(p.H-2*BOBS.mold-BOBS.mold-c.trava.h)} mm</div><div></div></div>${c.tipo==='acm'?bAdUI(ci,'',c.ad,'de baixo'):''}`:''}</div>`).join('')}
     ${bEhC(p)&&!p.cols.length?`<p class="note" style="margin:6px 0 0">C comum (só a estrutura). Para pôr ripado / quadriculado / ACM dentro do C:</p><button class="btn ghost sm" data-bcadd="1" style="margin-top:6px;border-color:#c2255c;color:#c2255c">+ Elementos no C</button>`:'<button class="btn ghost sm" data-bcadd="1" style="margin-top:8px">+ coluna</button>'}
 </div>`}).join('');
   $('#bComp').innerHTML=(bComp.length?bComp.map((c,i)=>`<div class="row" style="gap:6px;align-items:center;margin-top:6px"><span class="note" style="min-width:24px">${i+1}.</span><input type="number" inputmode="decimal" data-cmp="${i}" data-ck="len" value="${c.len}" placeholder="comprimento (mm)" style="max-width:150px"><span class="note">mm ×</span><input type="number" inputmode="numeric" data-cmp="${i}" data-ck="q" value="${c.q||1}" style="max-width:70px"><button class="btn danger sm" data-cmpdel="${i}">Remover</button></div>`).join(''):'<p class="note" style="margin:4px 0">Nenhum complemento.</p>')}
+function bAdUI(ci,pos,a,qual){const A=bAdCfg(a);const f=A.arq&&bAdArq[A.arq];
+  return `<div style="margin-top:6px;padding:8px 10px;border:1.5px dashed #1c7ed6;border-radius:10px;background:#f8fbff"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">ACM ${qual} adesivado?</b><select data-bc="${ci}" data-ck="ad${pos}" style="max-width:120px"><option value="1"${A.on?' selected':''}>Sim</option><option value="0"${A.on?'':' selected'}>Não</option></select>
+    ${A.on?(f?`<span style="font-size:13px">📎 <b>${esc(f.name)}</b> <span class="note">${(f.b64.length*0.75/1048576).toFixed(1).replace('.',',')} MB</span></span><button class="btn ghost sm" type="button" data-badel="${ci}|${pos}">Remover arquivo</button>`:`<label class="btn ghost sm" style="cursor:pointer">📎 Enviar arte (PDF ou JPG)<input type="file" hidden accept=".pdf,.jpg,.jpeg,.png" data-bc="${ci}" data-ck="arq${pos}"></label><span class="note">sem arte: a FP pede a arte aprovada</span>`):'<span class="note">ACM branco sem adesivo (só router)</span>'}</div></div>`}
 function bobsMini(p){try{const C=bobsCalc({pecas:[p],comp:[]});const q=C.pecas[0];const P=[];bobsDesenha(P,q,{x:0,y:0,w:200,h:80},{simples:true});
   return `<svg viewBox="0 0 200 80" style="width:100%;max-width:420px;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px">${P.map(o=>o.t==='rect'?`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="${o.fill==='none'?'none':o.fill}" stroke="${o.stroke&&o.stroke!=='none'?o.stroke:'none'}" stroke-width="${o.lw||0}"/>`:o.t==='text'?`<text x="${o.x}" y="${o.y}" font-size="${o.size}" text-anchor="middle" font-weight="700" fill="${o.color}">${esc(o.s)}</text>`:'').join('')}</svg>`}catch(e){return ''}}
 function bobsSujo(){bobsBuild=null;$('#bPrev').innerHTML='';$('#bPgPick').innerHTML='';$('#bFiles').innerHTML='';$('#bBaixar').hidden=true;$('#bFichasT').hidden=true;$('#bMsg').innerHTML='';$('#bGerar').textContent='Gerar FP';if(typeof pedSujo!=='undefined')pedSujo=true}
-$('#bPecas').addEventListener('change',e=>{const c=e.target.closest('[data-p]');if(!c)return;const p=bobs.pecas[+c.dataset.p];const k=e.target.dataset.bk;
+$('#bPecas').addEventListener('change',async e=>{const c=e.target.closest('[data-p]');if(!c)return;const p=bobs.pecas[+c.dataset.p];const k=e.target.dataset.bk;
+  {const ck=e.target.dataset.ck,ci=e.target.dataset.bc;if(ci!=null&&/^(ad|arq)c?$/.test(ck||'')){const col=p.cols[+ci];const alvo=/c$/.test(ck)?col.trava:col;if(!alvo)return;const k2=/c$/.test(ck)?'ad':'ad';
+    if(/^ad/.test(ck))alvo.ad={...(alvo.ad||{}),on:e.target.value==='1'};
+    else{const fl=e.target.files&&e.target.files[0];if(!fl)return;const id='ad'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);bAdArq[id]={name:fl.name,type:fl.type||(/\.pdf$/i.test(fl.name)?'application/pdf':'image/jpeg'),b64:b64(new Uint8Array(await fl.arrayBuffer()))};alvo.ad={...(alvo.ad||{}),on:true,arq:id}}
+    bobsUI();bobsSujo();return}}
   if(k==='forma'||k==='abre'||k==='cant'||k==='lin'){p[k]=k==='lin'?!!e.target.value:e.target.value;if(k==='forma'&&p.forma==='C'&&!p.abre)p.abre='dir';B3.fit=true}
   else if(k==='modelo'){if(e.target.value==='pers')p.modelo='pers';else{const m=bobsModelo(e.target.value);const sx=(p.W-90)/(m.W-90);Object.assign(p,m,{W:p.W,H:p.H});if(m.cols.length)p.cols.forEach(c2=>{if(c2.w)c2.w=Math.round(c2.w*((p.W-2*BOBS.mold-(p.cols.length-1)*BOBS.mold)/(m.W-2*BOBS.mold-(m.cols.length-1)*BOBS.mold)));if(c2.trava)c2.trava.h=Math.round(c2.trava.h*(p.H-90)/(m.H-90))})}}
   else if(k==='W'||k==='H'){const v=num(e.target.value);if(v>100){const o=p[k];p[k]=v;if(k==='W'){const n=p.cols.length,f=(v-2*BOBS.mold-(n-1)*BOBS.mold)/(o-2*BOBS.mold-(n-1)*BOBS.mold);p.cols.forEach((c2,i)=>{if(i<n-1&&c2.w)c2.w=Math.round(c2.w*f)})}else p.cols.forEach(c2=>{if(c2.trava)c2.trava.h=Math.round(c2.trava.h*(v-90)/(o-90))})}}
@@ -6665,6 +6677,7 @@ $('#bPecas').addEventListener('change',e=>{const c=e.target.closest('[data-p]');
   bobsUI();bobsSujo()});
 $('#bPecas').addEventListener('click',e=>{const c=e.target.closest('[data-p]');if(!c)return;const pi=+c.dataset.p;const p=bobs.pecas[pi];
   if(e.target.dataset.bdel!=null){bobs.pecas.splice(pi,1);bobsUI();bobsSujo();return}
+  if(e.target.dataset.badel!=null){const [ci,pos]=e.target.dataset.badel.split('|');const col=p.cols[+ci];const alvo=pos==='c'?col.trava:col;if(alvo&&alvo.ad){delete bAdArq[alvo.ad.arq];alvo.ad={...alvo.ad,arq:null}}bobsUI();bobsSujo();return}
   if(e.target.dataset.bdup!=null){const c=JSON.parse(JSON.stringify(bobs.pecas[pi]));if(pi===0&&c.lin==null)c.lin=true;bobs.pecas.splice(pi+1,0,c);B3.fit=true;bobsUI();bobsSujo();return}
   if(e.target.dataset.bcdel!=null){p.cols.splice(+e.target.dataset.bcdel,1);if(bEhC(p)&&p.cols.every(c=>c.tipo==='vazio'))p.cols=[];p.modelo='pers';bobsUI();bobsSujo();return}
   if(e.target.dataset.bcadd){if(bEhC(p)&&!p.cols.length){const w=Math.round(Math.min(600,(p.W-60)*0.3));p.cols=p.abre==='esq'?[{w:Math.round(p.W-2*BOBS.mold-w),tipo:'vazio'},{tipo:'ripado'}]:[{w,tipo:'ripado'},{tipo:'vazio'}];bobsUI();bobsSujo();return}const G=bobsEspacos(p);const last=p.cols[p.cols.length-1];last.w=Math.round(G.ws[G.ws.length-1]/2-15);p.cols.push({tipo:'acm'});p.modelo='pers';bobsUI();bobsSujo()}});
@@ -6677,16 +6690,16 @@ $('#bComp').addEventListener('click',e=>{const i=e.target.dataset.cmpdel;if(i==n
 function bobsRender(){try{bobsBuild=bobsFolhas();const C=setorChips(bobsBuild.pages,bobsSel,'data-bpg');bobsSel=C.sel;$('#bPgPick').innerHTML=C.html;$('#bPrev').innerHTML=C.shown.map(P=>`<div class="pg">${toSVG(P)}</div>`).join('');
     $('#bBaixar').hidden=false;$('#bFichasT').hidden=false;$('#bGerar').textContent='Atualizar FP';$('#bMsg').innerHTML=`<div class="msg ok">${bobsBuild.pages.length} página(s).${bobsBuild.resumo?' '+bobsBuild.resumo:''}</div>`;
     bobsAll=bobsFiles.slice();bobsFiles=bobsFiles.filter(arqOk);
-    $('#bFiles').innerHTML=bobsFiles.length?`<label class="f">Arquivos da router (1:1, só vetor)</label>`+bobsFiles.map((f,i)=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px"><b style="font-size:14px">${esc(f.label)}</b><button class="btn ghost sm" data-bf="${i}">Baixar</button></div>`).join('')+(bobsFiles.length>1&&window.JSZip?`<button class="btn acc sm" data-bf="zip">Baixar todos (ZIP)</button>`:''):'';
+    $('#bFiles').innerHTML=bobsFiles.length?`<label class="f">Arquivos de produção</label>`+bobsFiles.map((f,i)=>`<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px"><b style="font-size:14px">${esc(f.label)}</b><button class="btn ghost sm" data-bf="${i}">Baixar</button></div>`).join('')+(bobsFiles.length>1&&window.JSZip?`<button class="btn acc sm" data-bf="zip">Baixar todos (ZIP)</button>`:''):'';
     if(typeof fpObsUI==='function')try{fpObsUI('bPrev')}catch(e){}}
   catch(e){console.error(e);$('#bMsg').innerHTML=`<div class="msg err">Erro: ${esc(e.message)}</div>`}}
 $('#bGerar').onclick=()=>bobsRender();
 $('#bPgPick').onclick=e=>{const b=e.target.closest('[data-bpg]');if(!b)return;bobsSel=b.dataset.bpg;bobsRender()};
 $('#bBaixar').onclick=async()=>{if(!bobsBuild)return;await salvar(nomeArq(`OS ${bobsBuild.ctx.os||'sem número'} - Bobs requadro - ${itemArq(bobsBuild.ctx.item)}.pdf`),new Blob([toPDF(await comGeral(bobsBuild.pages,bobsBuild.ctx))],{type:'application/pdf'}))};
 $('#bFiles').onclick=async e=>{const b=e.target.closest('[data-bf]');if(!b)return;const base=`OS ${$('#os').value.trim()||'sem número'} - ${itemArq($('#item').value||1)}`;
-  if(b.dataset.bf==='zip'){const z=new JSZip();bobsFiles.forEach(f=>{const v=vecPDF(f.vec);if(v){z.file(nomeArq(`${base} - ${f.name}`),v.buf);const dx=DXF_DE.get(v.buf);if(dx)z.file(nomeArq(`${base} - ${f.name}`).replace(/\.pdf$/i,'')+'.dxf',dx)}});bArtes.forEach(f=>z.file(nomeArq(`${base} - ARTE IMPRESSAO - ${f.name}`),f.buf));
+  if(b.dataset.bf==='zip'){const z=new JSZip();bobsFiles.forEach(f=>{if(f.raw){z.file(nomeArq(`${base} - ${f.name}`),unb64(f.raw.b64));return}const v=vecPDF(f.vec);if(v){z.file(nomeArq(`${base} - ${f.name}`),v.buf);const dx=DXF_DE.get(v.buf);if(dx)z.file(nomeArq(`${base} - ${f.name}`).replace(/\.pdf$/i,'')+'.dxf',dx)}});bArtes.forEach(f=>z.file(nomeArq(`${base} - ARTE IMPRESSAO - ${f.name}`),f.buf));
     try{if(bobsBuild){const pi=bobsBuild.pages.filter(P=>P._setor==='PI');if(pi.length)z.file(nomeArq(`${base} - PI produtos de instalacao.pdf`),toPDF(pi))}}catch(e){console.error(e)}await zipRmPi(z,base);await salvar(nomeArq(`${base} - Bobs arquivos.zip`),await z.generateAsync({type:'blob'}));return}
-  const f=bobsFiles[+b.dataset.bf];const v=f&&vecPDF(f.vec);if(v)await salvar(nomeArq(`${base} - ${f.name}`),new Blob([v.buf],{type:'application/pdf'}))};
+  const f=bobsFiles[+b.dataset.bf];if(f&&f.raw){await salvar(nomeArq(`${base} - ${f.name}`),new Blob([unb64(f.raw.b64)],{type:f.raw.type||'application/octet-stream'}));return}const v=f&&vecPDF(f.vec);if(v)await salvar(nomeArq(`${base} - ${f.name}`),new Blob([v.buf],{type:'application/pdf'}))};
 /* ---------- editor de medidas (igual ao da testeira) ---------- */
 let bEdPeca=0,bDrag=null;
 function bobsEditor(){const box=$('#bEd');if(!box)return;if(bEdPeca>=bobs.pecas.length)bEdPeca=0;
@@ -8825,7 +8838,7 @@ $('#pedExcluir').onclick=async e=>{const b=e.currentTarget;if(b.dataset.ok!=='1'
 function irAba(tab){const b=document.querySelector(`nav button[data-tab="${tab}"]`);if(b)b.click()}
 function proximoN(){return Math.max(0,...(pedAtual.itens||[]).map(i=>+i.n||0))+1}
 document.querySelectorAll('[data-novo]').forEach(b=>b.onclick=()=>{const tipo=b.dataset.novo;novoComp(tipo,proximoN())});
-function limpaTipo(tipo){matUlt=null;fpBrancas=[];arqExcl=[];volEd=volEdNovo();rmUlt=null;if(typeof bArtes!=='undefined'){bArtes=[];bArteUI()}if($('#itemVenda'))$('#itemVenda').value='';refImg=null;fpObsPg={};matQtd={};matExcl={};matAdd=[];if(tipo==='testeira'||tipo==='estrutura')xfPut('#xfT',[]);if(tipo==='modelo3d')xfPut('#xfM',[]);refRender();instReset();
+function limpaTipo(tipo){if(/^bobs/.test(tipo))bAdArq={};matUlt=null;fpBrancas=[];arqExcl=[];volEd=volEdNovo();rmUlt=null;if(typeof bArtes!=='undefined'){bArtes=[];bArteUI()}if($('#itemVenda'))$('#itemVenda').value='';refImg=null;fpObsPg={};matQtd={};matExcl={};matAdd=[];if(tipo==='testeira'||tipo==='estrutura')xfPut('#xfT',[]);if(tipo==='modelo3d')xfPut('#xfM',[]);refRender();instReset();
   if(tipo==='letra'){MC=null;try{mcUI()}catch(e){}src=null;srcBytes=null;ledAdj={};ledFonte={};ledFonteW={};resetOut();lDoc=null;lPrevRender();prevSet('');$('#outMsg').innerHTML='';$('#fileInfo').innerHTML='';$('#drop').classList.remove('has');$('#dropTxt').textContent='Toque para escolher o PDF';$('#xPages').innerHTML='';$('#obs').value='';selLed=null;selLedW=null;selCaixa=null;['#ledRab','#ledSaida','#lQtd'].forEach(s=>$(s)&&($(s).value=''));if($('#acrCor')){$('#acrCor').value='';$('#acrAd').checked=false;$('#acrAdSel').value=''}renderLeds();renderCaixa();updateBtn()}
   if(tipo==='testeira'){tFaces=[{W:1000,H:1000,prof:0,junta:'linha'}];tAcm={on:false,esp:3,inst:'rente',fita:'vhb',chapa:'auto',marca:'',cor:null,jt:false,jmm:5,je:false,envT:'ext',apl:aplDef()};acmUI();adesMarca="";acmAplUI();renderFaces();v3Fit=true}
   if(tipo==='estrutura'){dSrc=null;dModel=null;dHist=[];dPrevModels=[];$('#dTxt').value='';$('#dAlt').value='';$('#dInfo').innerHTML='';$('#dDraw').innerHTML='';$('#dPecas').innerHTML='';$('#dDropTxt').textContent='Toque para escolher o PDF';$('#dAltBox').hidden=true;$('#dResCard').hidden=true;dBotao()}
@@ -8864,7 +8877,7 @@ function capturaEstado(tipo){
       resumo:[(types.find(t=>t.id===selType)||{}).nome,selLed?ledNome(selLed):''].filter(Boolean).join(' • ')}}
   if(tipo==='testeira')return{estado:{xf:xfLer('#xfT'),inputs:capInputs(['#tOpts']),cor,tFaces,tPint,fixSel:[...fixSel],tAcm:JSON.parse(JSON.stringify(tAcm))},desc:$('#tDesc').value.trim()||'TESTEIRA',resumo:tFaces.map(f=>f0(f.W)+'x'+f0(f.H)).join(' + ')};
   if(tipo==='estrutura'){if(!dModel)throw new Error('monte o 3D antes de salvar');return{estado:{xf:xfLer('#xfT'),inputs:capInputs(['#dCard']),cor,dSrc,dModel,dHist,dPint},desc:$('#dDesc').value.trim()||'ESTRUTURA',resumo:dModel.titulo}}
-  if(tipo==='bobs')return{estado:{bobs:JSON.parse(JSON.stringify(bobs)),inputs:capInputs(['#bCard','#bCard2']),xf:xfLer('#xfB')},desc:$('#bDesc').value.trim()||'REQUADRO DO BALCÃO BOBS',resumo:bobs.pecas.map(p=>f0(p.W)+'x'+f0(p.H)).join(' + '),lens:bobsLens('bobs')};
+  if(tipo==='bobs')return{estado:{bobs:JSON.parse(JSON.stringify(bobs)),bArtes:(bArtes||[]).map(f=>({name:f.name,b64:b64(new Uint8Array(f.buf))})),bAdArq:(()=>{const ids=new Set();bobs.pecas.forEach(p=>(p.cols||[]).forEach(c=>{[c.ad,c.trava&&c.trava.ad].forEach(a=>{if(a&&a.arq)ids.add(a.arq)})}));const o={};ids.forEach(i=>{if(bAdArq[i])o[i]=bAdArq[i]});return o})(),inputs:capInputs(['#bCard','#bCard2']),xf:xfLer('#xfB')},desc:$('#bDesc').value.trim()||'REQUADRO DO BALCÃO BOBS',resumo:bobs.pecas.map(p=>f0(p.W)+'x'+f0(p.H)).join(' + '),lens:bobsLens('bobs')};
   if(tipo==='bobscomp')return{estado:{bComp:JSON.parse(JSON.stringify(bComp)),inputs:capInputs(['#bCompCard']),xf:xfLer('#xfB')},desc:$('#bcDesc').value.trim()||'COMPLEMENTO 30X30 BOBS',resumo:bComp.filter(c=>c.len>0).map(c=>`${c.q||1}x ${f0(c.len)}`).join(' + ')+' mm',lens:bobsLens('bobscomp')};
   if(tipo==='bobstela')return{estado:{bTela:JSON.parse(JSON.stringify(bTela)),inputs:capInputs(['#bTelaCard']),xf:xfLer('#xfB')},desc:$('#btDesc').value.trim()||'TESTEIRAS EM TELA BOBS',resumo:bTela.map(q=>`${q.q||1}x ${f0(q.L)}x${f0(q.H)}`).join(' + ')+' (tela 5x5)'};
   if(tipo==='bobscant'){const T=bobsTrechos();const tot=T.reduce((a,t)=>a+t.lens.reduce((x,v)=>x+v,0),0);return{estado:{bCantExtra:JSON.parse(JSON.stringify(bCantExtra)),bCantGrp:JSON.parse(JSON.stringify(bCantGrp)),inputs:capInputs(['#bCantCard']),xf:xfLer('#xfB')},desc:$('#bkDesc').value.trim()||'CANTONEIRA COM ILUMINAÇÃO BOBS',resumo:`${String((tot/1000).toFixed(2)).replace('.',',')} m com LED COB 3000K`}}
@@ -8898,7 +8911,7 @@ async function itemAbrir0(it,mostrar){const E=await lerJSON(it.estadoId);if(!E)t
   if(it.tipo==='letra'){MC=E.MC||null;setTimeout(()=>{try{mcUI()}catch(e){}},0);putInputs(E.inputs);selType=E.selType;selLed=E.selLed;selLedW=E.selLedW||null;ledFonte={...(E.ledFonte||{})};ledFonteW={...(E.ledFonteW||{})};selChapa=E.selChapa;selCaixa=E.selCaixa||80;
     $('#xPages').innerHTML='';(E.xPages||[]).forEach((p,i)=>$('#xPages').insertAdjacentHTML('beforeend',pageBlock(p,i)));renumberIn($('#xPages'));
     renderTypes();renderLeds();selChapa=E.selChapa;selCaixa=E.selCaixa||80;renderChapa();renderCaixa();if(E.cor)putInputs(E.cor.inputs);
-    if(F)await carregaLetra(F.nome,unb64(F.b64));ledAdj=E.ledAdj||{};ledFonte={...(E.ledFonte||{})};ledFonteW={...(E.ledFonteW||{})};if(E.desc!=null)$('#descItem').value=E.desc;updateBtn();
+    if(F)await carregaLetra(F.nome,unb64(F.b64),{mc:E.MC||null});MC=E.MC?JSON.parse(JSON.stringify(E.MC)):MC;ledAdj=E.ledAdj||{};ledFonte={...(E.ledFonte||{})};ledFonteW={...(E.ledFonteW||{})};if(E.desc!=null)$('#descItem').value=E.desc;updateBtn();
     if(mostrar){irAba('novo');setTimeout(()=>$('#gerar').click(),50)}}
   if(it.tipo==='testeira'){putInputs(E.inputs);tFaces=E.tFaces;tPint=E.tPint||'nao';tAcm=E.tAcm?{apl:aplDef(),...E.tAcm}:{on:false,esp:3,inst:'rente',fita:'vhb',chapa:'auto',marca:'',cor:null,jt:false,jmm:5,je:false,envT:'ext',apl:aplDef()};acmUI();adesMarca="";acmAplUI();fixSel.clear();(E.fixSel||[]).forEach(x=>fixSel.add(x));if($('#tJan')&&E.inputs&&E.inputs.tJan==null)$('#tJan').checked=!!(E.inputs.tCad&&(E.inputs.tCadModo||'janela')==='janela');if($('#iAncTipo')&&!$('#iAncTipo').value&&(E.fixSel||[]).length){$('#iAncTipo').dataset.v=E.fixSel[0];ancTiposRender()}
     document.querySelectorAll('#tPintModo button').forEach(x=>x.classList.toggle('sel',x.dataset.m===tPint));$('#tPintSlot').hidden=tPint!=='toda';$('#tH40box').hidden=!$('#t40').checked;
@@ -8907,7 +8920,7 @@ async function itemAbrir0(it,mostrar){const E=await lerJSON(it.estadoId);if(!E)t
     document.querySelectorAll('#dPintModo button').forEach(x=>x.classList.toggle('sel',x.dataset.m===dPint));$('#dPintSlot').hidden=dPint!=='toda';
     if(dSrc){dDesenho();$('#dInfo').innerHTML=`<div class="msg ok">${dSrc.pecas.length} peça(s) no desenho — conjunto ${fmt(dSrc.W)} × ${fmt(dSrc.H)} mm</div>`;$('#dDropTxt').textContent=dSrc.name}
     $('#dAltBox').hidden=!dModel;dBotao();if(mostrar){irAba('testeiras');setModo('desenho')}}
-  if(it.tipo==='bobs'){bobs=JSON.parse(JSON.stringify(E.bobs||{pecas:[bobsModelo('m1')]}));if(E.bobs&&E.bobs.comp&&E.bobs.comp.length&&!(E.bComp))bComp=JSON.parse(JSON.stringify(E.bobs.comp));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('req');if(mostrar){irAba('bobs');bobsRender()}}
+  if(it.tipo==='bobs'){bobs=JSON.parse(JSON.stringify(E.bobs||{pecas:[bobsModelo('m1')]}));bAdArq={...(E.bAdArq||{})};bArtes=(E.bArtes||[]).map(f=>({name:f.name,buf:unb64(f.b64).buffer}));try{bArteUI()}catch(e){}if(E.bobs&&E.bobs.comp&&E.bobs.comp.length&&!(E.bComp))bComp=JSON.parse(JSON.stringify(E.bobs.comp));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('req');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='bobscomp'){bComp=JSON.parse(JSON.stringify(E.bComp||[{len:1000,q:1}]));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('comp');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='bobstela'){bTela=JSON.parse(JSON.stringify(E.bTela||[]));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('tela');if(mostrar){irAba('bobs');bobsRender()}}
   if(it.tipo==='bobscant'){bCantExtra=JSON.parse(JSON.stringify(E.bCantExtra||[]));bCantGrp=JSON.parse(JSON.stringify(E.bCantGrp||{}));putInputs(E.inputs);xfPut('#xfB',E.xf||[]);setBModo('cant');if(mostrar){irAba('bobs');bobsRender()}}
@@ -9161,7 +9174,7 @@ async function pedArquivos(){if(!pedAtual)return;let its=(pedAtual.itens||[]).sl
       const base=`OS ${pedAtual.os||'sem número'} - ${itemArq(it.n)}`;let fs=[];
       try{if(it.tipo==='letra')fs=letraArqs(r,false).filter(f=>f.buf).map(f=>({name:f.name,buf:f.buf}));
         else if(it.tipo==='testeira'){const L=typeof lastBuild!=='undefined'&&lastBuild&&lastBuild.M&&lastBuild.M.acm?lastBuild:r;if(L&&L.M&&L.M.acm)fs=acmArquivos(L.M.acm,base)}
-        else if(/^bobs/.test(it.tipo))fs=(bobsFiles||[]).map(f=>{const v=vecPDF(f.vec);return v?{name:nomeArq(`${base} - ${f.name}`),buf:v.buf}:null}).filter(Boolean);
+        else if(/^bobs/.test(it.tipo))fs=(bobsFiles||[]).map(f=>{if(f.raw)return{name:nomeArq(`${base} - ${f.name}`),buf:unb64(f.raw.b64)};const v=vecPDF(f.vec);return v?{name:nomeArq(`${base} - ${f.name}`),buf:v.buf}:null}).filter(Boolean);
         else if(it.tipo==='placa')fs=plArquivos(r);
         else if(it.tipo==='totem')fs=ttArquivos(r);
         else if(it.tipo==='toldo')fs=tdArquivos(r);
