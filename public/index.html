@@ -5825,7 +5825,15 @@ function nomeCor(hex){const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.sli
 $('#dPdf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();e.target.value='';if(/\.(stl|obj)$/i.test(f.name)){await m3dAbrirArquivo(f.name,buf);return}await dLerPdf(f.name,buf)};
 async function dLerPdf(fname,buf){const f={name:fname};$('#dDropTxt').textContent=f.name;$('#dInfo').innerHTML='<div class="msg ok">Lendo o desenho…</div>';
   try{const r=ehDxf(fname)?await readDxf(buf):await readPdf(buf);if(r.obj){await m3dAbrirArquivo(fname,buf);return}
-    let pcs=r.paths.map((p,i)=>{const poly=flattenPaths([p],1,0.05)[0];if(!poly)return null;const b=bbox([poly]);return{cor:p.fill||p.stroke||'#000000',b,poly,soTraco:!p.fill,holes:[]}}).filter(x=>x&&x.b.w>0.5&&x.b.h>0.5);
+    let pcs=r.paths.flatMap(p=>{const L=(flattenPaths([p],1,0.05)||[]).filter(q=>q&&q.length>2);if(!L.length)return[];
+      // caminho composto (ex.: chapa com furos num só objeto do Corel): maior subcaminho = contorno, os de dentro = furos/vazados
+      const arP=P=>Math.abs(P.reduce((a,q,i)=>{const r2=P[(i+1)%P.length];return a+q[0]*r2[1]-r2[0]*q[1]},0)/2);
+      const inP=(q,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>q[1])!==(yj>q[1])&&q[0]<(xj-xi)*(q[1]-yi)/(yj-yi)+xi)c=!c}return c};
+      L.sort((x,y)=>arP(y)-arP(x));const out=[];
+      L.forEach(q=>{const pai=p.fill?out.find(o=>q.every(v=>inP(v,o.poly))):null;
+        if(pai){const b=bbox([q]),d=(b.w+b.h)/2,aq=arP(q);pai.holes.push(q);if(Math.abs(b.w-b.h)/Math.max(b.w,b.h)<0.15&&aq>0.75*Math.PI*d*d/4&&aq<1.1*Math.PI*d*d/4)(pai.furos=pai.furos||[]).push({x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,d})}
+        else out.push({cor:p.fill||p.stroke||'#000000',b:bbox([q]),poly:q,soTraco:!p.fill,holes:[]})});
+      return out}).filter(x=>x&&x.b.w>0.5&&x.b.h>0.5);
     // contorno duplo (linha de fora + linha de dentro da mesma cor): vira UMA peça vazada, sem preencher o miolo
     {const dentro=(q,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>q[1])!==(yj>q[1])&&q[0]<(xj-xi)*(q[1]-yi)/(yj-yi)+xi)c=!c}return c};
      const ar=P=>Math.abs(P.reduce((a,q,i)=>{const r2=P[(i+1)%P.length];return a+q[0]*r2[1]-r2[0]*q[1]},0)/2);
