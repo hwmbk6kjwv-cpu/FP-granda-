@@ -64,7 +64,7 @@
       const r=await api('/api/arquivo',{method:'POST',headers:{'content-type':blob.type||'application/octet-stream'},body:blob});return r.json()},
     async delete(id){await api('/api/arquivo?id='+encodeURIComponent(id),{method:'DELETE'})},async list(){return{assets:[],usage:{}}}};
   // ---------- downloads ----------
-  const downloads={async save({filename,data}){const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'arquivo';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000)}};
+  const downloads={async save({filename,data}){const ext=((filename||'').match(/\.([a-z0-9]+)$/i)||[])[1]||'';const MT={pdf:'application/pdf',zip:'application/zip',dxf:'application/dxf',stl:'model/stl',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'};const blob=data instanceof Blob?(data.type?data:new Blob([data],{type:MT[ext.toLowerCase()]||'application/octet-stream'})):new Blob([data],{type:MT[ext.toLowerCase()]||'application/octet-stream'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'arquivo';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},120000)}};
   // ---------- IA (Montar 3D) ----------
   const b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
   async function sample(input,opts){opts=opts||{};const messages=typeof input==='string'?[{role:'user',content:input}]:input;
@@ -1279,7 +1279,7 @@ function bez(p0,p1,p2,p3){
   return out;
 }
 async function readPdf(buf){
-  const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf instanceof ArrayBuffer?buf.slice(0):buf.slice()),isEvalSupported:false}).promise;
   const page=await pdf.getPage(1);const vp=page.view;const pageW=(vp[2]-vp[0])*PT,pageH=(vp[3]-vp[1])*PT;
   const ol=await page.getOperatorList();const O=pdfjsLib.OPS;const T=pdfjsLib.Util.transform;
   let ctm=[1,0,0,1,0,0];const st=[];let pending=[];let curG=[0,0],iniG=[0,0];const polys=[];let text=false,image=false,clip=false;let cF='#000000',cS='#000000';const cst=[];
@@ -1353,7 +1353,7 @@ let FRESA_R=1.5;
 // cache das operações pesadas (a prévia 3D repete as mesmas contas a cada clique)
 const MEMO=new Map();
 function cHash(cp){let h=0,g=7,n=0;const pt=q=>{const x=q.X!=null?q.X:q[0],y=q.Y!=null?q.Y:q[1];h=(Math.imul(h,31)+Math.round(x*1000))|0;g=(Math.imul(g,17)+Math.round(y*1000)^n)|0;n++};for(const p of cp||[]){h=(Math.imul(h,31)+p.length)|0;if(Array.isArray(p)&&p.length&&Array.isArray(p[0])&&Array.isArray(p[0][0]))p.forEach(r=>r.forEach(pt));else for(const q of p)pt(q)}return h+'.'+g+'.'+n}
-function memo(k,f){if(MEMO.has(k)){const v=MEMO.get(k);MEMO.delete(k);MEMO.set(k,v);return structuredClone(v)}const v=f();try{MEMO.set(k,structuredClone(v));if(MEMO.size>500)MEMO.delete(MEMO.keys().next().value)}catch(e){}return v}
+function memo(k,f){if(MEMO.has(k)){const v=MEMO.get(k);MEMO.delete(k);MEMO.set(k,v);return structuredClone(v)}const v=f();try{MEMO.set(k,structuredClone(v));if(MEMO.size>1500)MEMO.delete(MEMO.keys().next().value)}catch(e){}return v}
 function offset(cpaths,mm,lado='ext'){return memo('of|'+mm+'|'+lado+'|'+FRESA_R+'|'+cHash(cpaths),()=>offset0(cpaths,mm,lado))}
 function offset0(cpaths,mm,lado='ext'){
   let out=cpaths;
@@ -2212,7 +2212,7 @@ document.querySelectorAll('[data-l3v]').forEach(b=>b.onclick=()=>{const k=b.data
 
 // prévia 3D antes de gerar a FP (atualiza ao trocar arquivo, medida, caixa, cor ou fundo)
 let l3dPrevT=null;
-function l3dPrevAgenda(){clearTimeout(l3dPrevT);l3dPrevT=setTimeout(l3dPrevia,350)}
+function l3dPrevAgenda(){clearTimeout(l3dPrevT);if(window.PED_GERANDO)return;l3dPrevT=setTimeout(l3dPrevia,350)}
 function l3dPrevia(){const card=$('#l3dCard');if(!card)return;if(typeof lDoc!=='undefined'&&lDoc&&lDoc.pages&&!(typeof planaSel==='function'&&planaSel())){try{l3dMostra(lDoc)}catch(e){console.error('3D',e)}return}try{
   const t=typeof types!=='undefined'&&types.find(x=>x.id===selType);const is3d=t&&pagesOf(t).some(p=>p.tipo==='imp3d');const plana=typeof planaSel==='function'&&planaSel();
   if(!t||!src||!src.polys||!src.polys.length){card.hidden=true;return}
@@ -3097,7 +3097,7 @@ function scaleP(P,K){const m=v=>v*K;const out=P.map(p=>{const q={...p};
   if(q.pts)q.pts=q.pts.map(([x,y])=>[x*K,y*K]);if(q.polys&&p.t==='pathfill')q.polys=q.polys.map(pp=>pp.map(([x,y])=>[x*K,y*K]));
   ['x','y','w','h','x1','y1','x2','y2','size','r'].forEach(k=>{if(typeof q[k]==='number'&&!((p.t==='poly'||p.t==='path')&&k==='w'))q[k]=m(q[k])});
   if(p.t!=='poly'&&typeof q.lw==='number')q.lw*=K;if(p.t==='line')q.w=p.w*K;return q});out.K=K;['_f0','_ref','_refOk','_setor','_n','_obs'].forEach(k=>{if(P[k]!==undefined)out[k]=P[k]});if(P._setorT){const i=P.indexOf(P._setorT);if(i>=0)out._setorT=out[i]}return out}
-function toSVG(P){const K=P.K||1;
+function toSVG(P){P=folhaLeve(P);const K=P.K||1;
   const r=n=>+(+n).toFixed(3);const o=[];
   for(const p of P){
     if(p.t==='poly')o.push(`<path d="M${p.pts.map(q=>r(q[0])+' '+r(q[1])).join('L')}Z" fill="none" stroke="${p.color}" stroke-width="${Math.max(p.w,0.12*K)}"/>`);
@@ -3143,8 +3143,27 @@ function toPDF(pages){
   const {jsPDF}=window.jspdf;
   const K=pages[0].K||1;const fmtP=[PW*K,PH*K];
   const doc=new jsPDF({unit:'mm',format:fmtP,orientation:'l',compress:true});
-  pages.forEach((P,pi)=>{
-    if(pi)doc.addPage(fmtP,'l');
+  pages.forEach((P,pi)=>{if(pi)doc.addPage(fmtP,'l');pdfPagina(doc,P)});
+  return doc.output('arraybuffer');
+}
+// mesma coisa, mas devolve o controle ao navegador a cada página (sem "página não responde") e informa o progresso
+async function toPDFAsync(pages,onProg){const {jsPDF}=window.jspdf;const K=pages[0].K||1;const fmtP=[PW*K,PH*K];const doc=new jsPDF({unit:'mm',format:fmtP,orientation:'l',compress:true});
+  for(let pi=0;pi<pages.length;pi++){if(pi)doc.addPage(fmtP,'l');pdfPagina(doc,pages[pi]);if(onProg)onProg(pi+1,pages.length);await new Promise(r=>setTimeout(r,0))}
+  if(onProg)onProg(pages.length,pages.length,'fim');await new Promise(r=>setTimeout(r,0));return doc.output('arraybuffer')}
+// folhas A4: desenhos com milhares de pontos ficam com 0,02 mm de precisão no papel (invisível) — PDF bem menor e mais rápido. Arquivos 1:1 de produção não passam por aqui.
+const ehFolhaA4=P=>!!(P&&(P._setor!=null||(P[0]&&P[0].t==='rect'&&P[0].x===8&&P[0].y===8&&P[0].w===PW-16)))&&!(P.K>1);
+function simplPts(pts,tol,fech){const n=pts.length;if(n<=8)return pts;const keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const t2=tol*tol;const st=[[0,n-1]];
+  while(st.length){const [a,b]=st.pop();if(b<=a+1)continue;const [ax,ay]=pts[a],[bx,by]=pts[b];const dx=bx-ax,dy=by-ay;const L2=dx*dx+dy*dy;let md=-1,mi=-1;
+    for(let i=a+1;i<b;i++){const [px,py]=pts[i];let d;if(L2<1e-12){d=(px-ax)**2+(py-ay)**2}else{const t=((px-ax)*dx+(py-ay)*dy)/L2;const qx=ax+t*dx,qy=ay+t*dy;d=(px-qx)**2+(py-qy)**2}if(d>md){md=d;mi=i}}
+    if(md>t2){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  const o=[];for(let i=0;i<n;i++)if(keep[i])o.push(pts[i]);return o.length>=3||!fech?o:pts}
+const LEVE=new WeakMap();
+function folhaLeve(P){if(!ehFolhaA4(P))return P;if(LEVE.has(P))return LEVE.get(P);let mud=false;const Q=P.map(p=>{
+    if((p.t==='poly'||p.t==='path'||p.t==='polyf')&&p.pts&&p.pts.length>40){mud=true;return{...p,pts:simplPts(p.pts,0.02,p.t!=='path')}}
+    if(p.t==='pathfill'&&p.polys&&p.polys.some(q=>q.length>40)){mud=true;return{...p,polys:p.polys.map(q=>q.length>40?simplPts(q,0.02,true):q)}}
+    return p});
+  if(mud){for(const k of Object.keys(P))if(isNaN(+k))Q[k]=P[k]}const R=mud?Q:P;LEVE.set(P,R);return R}
+function pdfPagina(doc,P){P=folhaLeve(P);
     for(const p of P){
       if(p.t==='poly'){doc.setDrawColor(...hex(p.color));doc.setLineWidth(p.w);p.pts.forEach((q,i)=>i?doc.lineTo(q[0],q[1]):doc.moveTo(q[0],q[1]));doc.close();doc.stroke()}
       else if(p.t==='path'){doc.setDrawColor(...hex(p.color));doc.setLineWidth(p.w);p.pts.forEach((q,i)=>i?doc.lineTo(q[0],q[1]):doc.moveTo(q[0],q[1]));doc.stroke()}
@@ -3168,8 +3187,6 @@ function toPDF(pages){
         doc.text(s,x,y,p.angle?{angle:p.angle}:undefined);
       }
     }
-  });
-  return doc.output('arraybuffer');
 }
 
 /* ---------- Fluxo ---------- */
@@ -3267,7 +3284,16 @@ function letraArqs(d,msg){const out=[];
     return out}
 let prodFiles=[];
 function nomeArq(s){return s.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim()}
+// confere o conteúdo antes de baixar: arquivo vazio não baixa; se o nome diz .pdf mas o conteúdo é outro (STL, imagem, ZIP…), corrige a extensão
+async function arqConfere(name,data){let u8;try{u8=data instanceof Blob?new Uint8Array(await data.slice(0,600).arrayBuffer()):data instanceof ArrayBuffer?new Uint8Array(data,0,Math.min(600,data.byteLength)):ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,Math.min(600,data.byteLength)):null}catch(e){u8=null}
+  const tam=data instanceof Blob?data.size:data&&data.byteLength!=null?data.byteLength:(typeof data==='string'?data.length:-1);if(tam===0)throw Object.assign(new Error('o arquivo saiu vazio — gere de novo'),{code:'vazio'});
+  if(!u8||!u8.length)return name;const h=String.fromCharCode(...u8.subarray(0,8));const ext=(name.match(/\.([a-z0-9]+)$/i)||[])[1]||'';
+  const real=h.startsWith('%PDF')?'pdf':h.startsWith('PK')?'zip':h.startsWith('\x89PNG')?'png':(u8[0]===0xFF&&u8[1]===0xD8)?'jpg':/^\s*solid\b/i.test(h)?'stl':(u8.length>=84&&/stl/i.test(name))?'stl':h.startsWith('<svg')||h.startsWith('<?xml')?(/dae$/i.test(name)?'dae':'svg'):'';
+  if(/^pdf$/i.test(ext)&&real&&real!=='pdf'){console.warn('arquivo com extensão errada',name,real);return name.replace(/\.pdf$/i,'.'+real)}
+  if(/^pdf$/i.test(ext)&&!real&&!h.startsWith('%PDF')){const t=new TextDecoder().decode(u8.subarray(0,200));if(/^\s*[\[{]/.test(t))throw Object.assign(new Error('o arquivo salvo não é um PDF válido'),{code:'invalido'})}
+  return name}
 async function salvar(name,data){const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+  try{name=await arqConfere(name,data)}catch(e){$('#outMsg').insertAdjacentHTML('beforeend',`<div class="msg err">Não baixei ${esc(name)}: ${esc(e.message)}.</div>`);alert('Não baixei '+name+': '+e.message);return}
   if(!dl){$('#outMsg').insertAdjacentHTML('beforeend','<div class="msg err">Download indisponível nesta visualização. Abra o sistema pelo link no claude.ai.</div>');return}
   try{await dl.save({filename:name,data})}catch(e){if(e&&e.code==='declined')return;$('#outMsg').insertAdjacentHTML('beforeend',`<div class="msg err">Não foi possível baixar (${esc(e.code||e.message)}).</div>`)}}
 $('#gerar').onclick=()=>{
@@ -6780,7 +6806,7 @@ function bobsCaixas(q,led){const M=BOBS.mold,out=[],F=BOBS.folga/2,e=BOBS.bc.e,K
     if(el.tipo!=='ripado'){const z=5,c='#111111';bx(el.x,el.y,z,el.x+el.w,el.y+1.5,z+12,c);bx(el.x,el.y+el.h-1.5,z,el.x+el.w,el.y+el.h,z+12,c)}});
   if(led){bx(0,-25,0,q.W,0,25,'#1a1a1a');bx(0,-26.5,2,q.W,-25,23,'#ffd43b')}
   return out}
-function bobs3D(){if(!b3Init()){$('#b3dInfo').textContent='Visualizador 3D indisponível neste aparelho.';return}if(bModo==='tela')return tela3D();
+function bobs3D(){if(window.PED_GERANDO)return;if(!b3Init()){$('#b3dInfo').textContent='Visualizador 3D indisponível neste aparelho.';return}if(bModo==='tela')return tela3D();
   const C=bobsCalc({pecas:bobs.pecas,comp:[]});const all=[];let xEnd=0;
   let dir=0,zOff=0;C.pecas.forEach((q,i)=>{const cx=bobsCaixas(q,false);
     if(i>0&&!q.lin&&dir===0){dir=1;zOff=0} // em L: vai para trás, encostada no fim da peça anterior (frente virada para a direita)
@@ -8732,7 +8758,15 @@ async function assetsNs(){try{return window.claude&&claude.use?await claude.use(
 async function guardaJSON(obj){const A=await assetsNs();const txt=JSON.stringify(obj);
   if(!A){if(txt.length>2e6)throw new Error('arquivo grande demais para o modo local');const k='granda_blob_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);lsSet(k,obj);return 'ls:'+k}
   const r=await A.upload(new Blob([txt],{type:'application/json'}));return r.id}
-async function lerJSON(id){if(!id)return null;if(id.startsWith('ls:'))return lsGet(id.slice(3));const r=await fetch('/_blob/'+id);if(!r.ok)throw new Error('não consegui abrir o arquivo salvo ('+r.status+')');return r.json()}
+const JCACHE=new Map();let JCACHE_TAM=0;
+async function lerJSONtxt(id){if(JCACHE.has(id))return JCACHE.get(id);const pr=(async()=>{const r=await fetch('/_blob/'+id);if(!r.ok)throw new Error('não consegui abrir o arquivo salvo ('+r.status+')');return r.text()})();JCACHE.set(id,pr);
+  try{const t=await pr;JCACHE_TAM+=t.length;if(t.length>25e6){JCACHE.delete(id);JCACHE_TAM-=t.length}while(JCACHE_TAM>150e6&&JCACHE.size>1){const k=JCACHE.keys().next().value;const v=await JCACHE.get(k);JCACHE.delete(k);JCACHE_TAM-=(v||'').length}return t}catch(e){JCACHE.delete(id);throw e}}
+async function lerJSON(id){if(!id)return null;if(id.startsWith('ls:'))return lsGet(id.slice(3));return JSON.parse(await lerJSONtxt(id))}
+// baixa antes (4 de cada vez) os arquivos dos itens — a FP do pedido não fica esperando a rede item por item
+async function preCarrega(ids,onProg){ids=[...new Set(ids.filter(x=>x&&!String(x).startsWith('ls:')))];let feitos=0;const fila=ids.slice();
+  await Promise.all(Array.from({length:Math.min(4,fila.length)},async()=>{while(fila.length){const id=fila.shift();try{const t=await lerJSONtxt(id);try{const j=JSON.parse(t);if(j&&j.grande&&j.grande.ids)for(const g of j.grande.ids)await lerJSONtxt(g)}catch(e){}}catch(e){}feitos++;if(onProg)onProg(feitos,ids.length)}}))}
+// barra de progresso da FP do pedido
+function pedProg(fr,txt){fr=Math.max(0,Math.min(1,fr));const pc=Math.round(fr*100);$('#pedMsg').innerHTML=`<div class="msg ok" style="padding:10px 12px"><div class="row" style="justify-content:space-between;gap:8px"><span>${txt}</span><b>${pc}%</b></div><div style="height:10px;background:#e9ecef;border-radius:6px;margin-top:6px;overflow:hidden"><div style="width:${pc}%;height:100%;background:linear-gradient(90deg,#2b3a7a,#d6336c);border-radius:6px;transition:width .25s"></div></div></div>`}
 async function apagaJSON(id){if(!id)return;try{if(id.startsWith('ls:')){localStorage.removeItem(id.slice(3));return}const A=await assetsNs();if(A)await A.delete(id)}catch(e){}}
 // arquivos grandes (STL etc.): comprime (gzip) e salva em partes de 3 MB — o servidor aceita até 5 MB por arquivo
 async function gzipU8(u8,modo){if(typeof CompressionStream==='undefined')return null;const s=new Blob([u8]).stream().pipeThrough(modo==='d'?new DecompressionStream('gzip'):new CompressionStream('gzip'));return new Uint8Array(await new Response(s).arrayBuffer())}
@@ -8946,8 +8980,10 @@ function grpSoma(G,R,it){const nums=n=>+String(n).replace(',','.')||0;R.rows.for
   (R.pi||[]).forEach(r=>{const ml=/ml/i.test(r.q);const key=(r.cod!=null?r.cod:r.nome)+'|'+(ml?'ml':r.un);const v=ml?nums(String(r.q).replace(/\D+$/,'')):nums(r.q);const o=G.pi.get(key);if(o)o.v+=v;else G.pi.set(key,{...r,v,ml})})}
 async function pedGerarFP(parcial){{const dv=(pedAtual&&pedAtual.itens||[]).filter(i=>i.conf&&i.conf.st==='div');if(dv.length){let ok=true;try{ok=confirm(`Há ${dv.length} componente(s) com divergência em relação ao pedido (itens ${[...new Set(dv.map(i=>i.n))].join(', ')}). Gerar a FP mesmo assim?`)}catch(e){}if(!ok)return}}let its=(pedAtual.itens||[]).slice().sort((a,b)=>a.n-b.n);if(parcial)its=its.filter(i=>pedSel.has(i.id));if(!its.length){$('#pedMsg').innerHTML=`<div class="msg err">${parcial?'Selecione ao menos um item.':'O pedido ainda não tem itens.'}</div>`;return}
   pedParcial=parcial;const btn=parcial?$('#pedGerarSel'):$('#pedGerar');btn.disabled=true;const todas=[],geralL=[],grpExp={},ins=[],somaRM=new Map(),somaPI=new Map(),expL=[];let ctxT0=null;const nums=n=>+String(n).replace(',','.')||0;const juntoN=new Set((pedAtual.itens||[]).filter(i=>i.junto).map(i=>+i.n));const salvo={item:$('#item').value,ia:itemAtual};
-  try{for(const [k,it] of its.entries()){$('#pedMsg').innerHTML=`<div class="msg ok">Gerando item ${it.n} (${k+1} de ${its.length}) — ${TIPO_NOME[it.tipo]}…</div>`;await new Promise(r=>setTimeout(r,30));
-      await itemAbrir(it,false);FOOT_SKIP=true;window.ultProd=null;window.ultExpV=null;rmUlt=null;let r;try{r=buildItem(it.tipo)}catch(er){throw new Error(`item ${it.n}${it.desc?' ('+it.desc+')':''}: ${er.message}`)}finally{FOOT_SKIP=false}
+  const t0=performance.now();const P_BX=0.15,P_IT=0.65,P_PDF=0.15;window.PED_GERANDO=true;
+  try{pedProg(0,'Baixando os arquivos salvos dos itens…');await preCarrega(its.flatMap(i=>[i.estadoId,i.fonteId,i.geralId]),(a,b)=>pedProg(P_BX*a/b,`Baixando os arquivos salvos dos itens (${a} de ${b})…`));
+    for(const [k,it] of its.entries()){pedProg(P_BX+P_IT*k/its.length,`Gerando item ${it.n} (${k+1} de ${its.length}) — ${TIPO_NOME[it.tipo]||it.tipo}…`);await new Promise(r=>setTimeout(r,0));
+      await itemAbrir(it,false);await new Promise(r=>setTimeout(r,0));FOOT_SKIP=true;window.ultProd=null;window.ultExpV=null;rmUlt=null;let r;try{r=buildItem(it.tipo)}catch(er){throw new Error(`item ${it.n}${it.desc?' ('+it.desc+')':''}: ${er.message}`)}finally{FOOT_SKIP=false}
       // componentes juntos: a expedição sai UMA linha por grupo (a peça montada); a qualidade continua com todos
       // item com componentes juntos: a expedição do item sai UMA vez, com uma linha por componente que ficou (grupo = peça montada); a qualidade continua com todos
       let pgs=r.pages.map((P,j)=>({P,j}));if(juntoN.has(+it.n)){const pr=window.ultProd;const E=grpExp[it.n]||(grpExp[it.n]={ctx:r.ctx,n:it.n,L:new Map(),pos:0});const kk=it.junto||it.id;
@@ -8974,10 +9010,11 @@ async function pedGerarFP(parcial){{const dv=(pedAtual&&pedAtual.itens||[]).filt
     {const ex=todas.filter(x=>x.P._setor==='GERAL');if(ex.length){for(let i=todas.length-1;i>=0;i--)if(todas[i].P._setor==='GERAL')todas.splice(i,1);ex.reverse().forEach(x=>todas.unshift(x))}}
     if(!parcial&&geralL.length){const c0=todas[0].ctx;const ctxG={...c0,item:'GERAL',descItem:'TODOS OS ITENS DO PEDIDO'};folhasGeral(ctxG,geralL).reverse().forEach(P=>todas.unshift({P,ctx:ctxG}))}
     numeraSetores(todas.map(x=>x.P));todas.forEach((x,i)=>footer(x.P,x.ctx,i+1,todas.length));
-    pedPdf=toPDF(todas.map(x=>x.P));$('#pedPrev').innerHTML=todas.map(x=>`<div class="pg">${toSVG(x.P)}</div>`).join('');
-    $('#pedMsg').innerHTML=`<div class="msg ok">FP ${parcial?'parcial (itens '+[...new Set(its.map(i=>i.n))].join(', ')+')':'completa'}: ${its.length} componente(s), ${todas.length} página(s) numeradas em sequência.</div>`;$('#pedBaixar').hidden=false;$('#pedBaixar').textContent=parcial?'Baixar FP parcial (PDF)':'Baixar FP completa (PDF)';if(!parcial)$('#pedGerar').textContent='Atualizar FP completa do pedido';pedParcial=parcial;pedParcItens=[...new Set(its.map(i=>i.n))]}
+    pedPdf=await toPDFAsync(todas.map(x=>x.P),(a,b)=>pedProg(P_BX+P_IT+P_PDF*a/b,`Montando o PDF — página ${a} de ${b}…`));
+    {const box=$('#pedPrev');box.innerHTML='';for(let i=0;i<todas.length;i+=4){box.insertAdjacentHTML('beforeend',todas.slice(i,i+4).map(x=>`<div class="pg">${toSVG(x.P)}</div>`).join(''));pedProg(P_BX+P_IT+P_PDF+0.05*Math.min(1,(i+4)/todas.length),`Mostrando as páginas (${Math.min(todas.length,i+4)} de ${todas.length})…`);await new Promise(r=>setTimeout(r,0))}}
+    $('#pedMsg').innerHTML=`<div class="msg ok">FP ${parcial?'parcial (itens '+[...new Set(its.map(i=>i.n))].join(', ')+')':'completa'}: ${its.length} componente(s), ${todas.length} página(s) numeradas em sequência — pronta em ${Math.round((performance.now()-t0)/1000)} s.</div>`;$('#pedBaixar').hidden=false;$('#pedBaixar').textContent=parcial?'Baixar FP parcial (PDF)':'Baixar FP completa (PDF)';if(!parcial)$('#pedGerar').textContent='Atualizar FP completa do pedido';pedParcial=parcial;pedParcItens=[...new Set(its.map(i=>i.n))]}
   catch(e){console.error(e);$('#pedMsg').innerHTML=`<div class="msg err">Erro ao gerar: ${esc(e.message)}</div>`}
-  finally{btn.disabled=false;$('#item').value=salvo.item;itemAtual=salvo.ia;pedBarRender();pedSelBtn()}}
+  finally{window.PED_GERANDO=false;btn.disabled=false;$('#item').value=salvo.item;itemAtual=salvo.ia;pedBarRender();pedSelBtn()}}
 let pedParcItens=[];
 $('#pedBaixar').onclick=async()=>{if(!pedPdf)return;await salvar(nomeArq(`OS ${pedAtual.os||'sem número'}${pedAtual.nome?' - '+pedAtual.nome:''} - FP ${pedParcial?'parcial itens '+pedParcItens.join(','):'completa'}.pdf`),new Blob([pedPdf],{type:'application/pdf'}))};
 // aviso ao fechar com item não salvo

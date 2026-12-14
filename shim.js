@@ -47,7 +47,7 @@
       const r=await api('/api/arquivo',{method:'POST',headers:{'content-type':blob.type||'application/octet-stream'},body:blob});return r.json()},
     async delete(id){await api('/api/arquivo?id='+encodeURIComponent(id),{method:'DELETE'})},async list(){return{assets:[],usage:{}}}};
   // ---------- downloads ----------
-  const downloads={async save({filename,data}){const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'arquivo';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000)}};
+  const downloads={async save({filename,data}){const ext=((filename||'').match(/\.([a-z0-9]+)$/i)||[])[1]||'';const MT={pdf:'application/pdf',zip:'application/zip',dxf:'application/dxf',stl:'model/stl',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'};const blob=data instanceof Blob?(data.type?data:new Blob([data],{type:MT[ext.toLowerCase()]||'application/octet-stream'})):new Blob([data],{type:MT[ext.toLowerCase()]||'application/octet-stream'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'arquivo';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},120000)}};
   // ---------- IA (Montar 3D) ----------
   const b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
   async function sample(input,opts){opts=opts||{};const messages=typeof input==='string'?[{role:'user',content:input}]:input;
