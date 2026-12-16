@@ -2742,7 +2742,7 @@ function comCores(){if(!src||!src.paths)return[];const M=new Map();src.paths.for
   // cores quase iguais (ex.: dois pretos) viram uma só
   const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const G=[];[...M.entries()].sort((a,b)=>b[1].length-a[1].length).forEach(([hex,ps])=>{const c=rgb(hex);const g=G.find(x=>{const d=rgb(x.hex);return Math.hypot(c[0]-d[0],c[1]-d[1],c[2]-d[2])<70});if(g){g.ps.push(...ps);g.n+=ps.length}else G.push({hex,ps:[...ps],n:ps.length})});return G}
 function comLer(){try{return JSON.parse($('#comCfg').value||'{}')}catch(e){return{}}}
-function comUI(){const box=$('#comBox');if(!box)return;const t=types.find(x=>x.id===selType);const ok=!!(t&&src&&!pagesOf(t).some(p=>p.tipo==='imp3d')&&!(typeof planaSel==='function'&&planaSel()));box.hidden=!ok;if(!ok)return;
+function comUI(){const box=$('#comBox');if(!box)return;const t=types.find(x=>x.id===selType);const ok=!!(t&&src&&String(selType).startsWith('botton')&&!pagesOf(t).some(p=>p.tipo==='imp3d')&&!(typeof planaSel==='function'&&planaSel()));box.hidden=!ok;if(!ok){const c=$('#comOn');if(c&&c.checked&&!String(selType).startsWith('botton')){c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))}return}
   const C=comCores(),cfg=comLer();const L=$('#comLista');if(!$('#comOn').checked){L.innerHTML='';return}
   const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));return v[0]*0.3+v[1]*0.59+v[2]*0.11};const esc0=C.reduce((m,c)=>lum(c.hex)<lum(m.hex)?c:m,C[0]||{hex:'#000000'});
   L.innerHTML=C.length?C.map(c=>{const g=cfg[c.hex]||{modo:lum(c.hex)>225?'nao':c.hex===esc0.hex?'acr':'ades',nome:comNomeCor(c.hex)};cfg[c.hex]=g;return`<div class="row" style="gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap"><span style="display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid #868e96;background:${c.hex}"></span><select data-comm="${c.hex}"><option value="acr"${g.modo==='acr'?' selected':''}>Acrílico 3 mm</option><option value="ades"${g.modo==='ades'?' selected':''}>Adesivo de recorte</option><option value="nao"${g.modo==='nao'?' selected':''}>Não aplicar</option></select><input data-comn="${c.hex}" value="${esc(g.nome)}" placeholder="cor (ex.: PRETO)" style="width:150px"><span class="note" style="margin:0">${c.n} contorno(s) • ${c.hex}</span></div>`}).join(''):'<p class="note">O arquivo não tem cores separadas.</p>';
@@ -2796,7 +2796,7 @@ function capaSvg(com){const W=70,H=70,t=7,D=55,ox=50,oy=112,P=(x,y,z)=>[ox+x-z*0
  g+=S.back+S.floor+S.inR;if(C)g+=C.floor+C.inR+led(t+3.2);else g+=led(t);
  g+=S.outL+S.topL+S.topR+S.front;if(C)g+=C.topL+C.topR+C.front;
  g+=`<text x="75" y="126" font-size="10" font-weight="700" text-anchor="middle" fill="${com?'#5f3dc4':'#495057'}" font-family="sans-serif">${com?'capa branca por dentro':'sem capa'}</text></svg>`;return g}
-function mcCapaHTML(){const c=document.getElementById('l3dCapa'),lb=document.getElementById('l3dCapaLbl');if(!c||!lb||lb.hidden)return'';const on=c.checked;
+function mcCapaHTML(){const c=document.getElementById('l3dCapa'),lb=document.getElementById('l3dCapaLbl');if(!c||!lb||lb.hidden||!mcTemCapa())return'';const on=c.checked;
  return `<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="l3dMod l3dEspB${on?' on':''}" data-m1capa="1"><i>${capaSvg(true)}</i><div><b>Com capa interna</b><span>PETG branco por dentro da letra, reflete melhor o LED (0,5 mm menor que a cavidade).</span></div></button><button type="button" class="l3dMod l3dEspB${on?'':' on'}" data-m1capa="0"><i>${capaSvg(false)}</i><div><b>Sem capa interna</b><span>Só a letra impressa, sem a peça branca por dentro.</span></div></button></div>`}
 function haloOn(){try{return typeof l3dACM==='function'&&l3dACM()&&mcImp3d()}catch(e){return false}}
 function mcHalo(){return haloOn()&&!l3dFrImp()&&!l3dFrAcr()}
@@ -2813,7 +2813,7 @@ function mcHaloFr(g,i){const fr=g.fr||'acm';
 function mcTemLat(){const b=document.getElementById('l3dLatBox'),x=document.getElementById('l3dBox');return !!(b&&!b.hidden&&x&&!x.hidden)}
 function mcGLat(g){return g.lat!=null?!!g.lat:!!(document.getElementById('l3dLatLuz')||{}).checked}
 function mcGCapa(g){return g.capa!=null?!!g.capa:!!(document.getElementById('l3dCapa')||{}).checked}
-function mcTemCapa(){const lb=document.getElementById('l3dCapaLbl');return !!(lb&&!lb.hidden)}
+function mcTemCapa(){const lb=document.getElementById('l3dCapaLbl'),x=document.getElementById('l3dBox');return !!(lb&&!lb.hidden&&x&&!x.hidden)}
 function mcN(g,k){let n=2;if(mcTemLat())n++;if(mcTemCapa())n++;if(k==='fil')return n+1;return n+(mcImp3d()?2:1)}
 function mcLatG(g,i){if(!mcTemLat())return'';const r=document.getElementById('l3dLatRow');const v=mcGLat(g);let h=r?r.innerHTML:'';h=h.replace(/data-latluz="(\d)"/g,(m,d)=>`data-mclat="${i}" data-v="${d}"`).replace(/ on"/g,'"').replace(/class="l3dMod l3dEspB"( data-mclat="\d+" data-v="(\d)")/g,(m,a,d)=>`class="l3dMod l3dEspB${(d==='1')===v?' on':''}"${a}`);
  return `<label class="f mcL" style="margin-top:10px"><em>3</em> Lateral da letra</label><div style="display:flex;gap:10px;flex-wrap:wrap">${h}</div>`}
@@ -2838,6 +2838,7 @@ function mcGrupoHTML(g,i){const nomeA=c=>(BOLD_ACR.find(x=>x[0]===c)||[])[1]||c|
  const halo=haloOn(),tl=mcTemLat();
  if(halo&&mcHalo()){h+=L('Cor da frente (ACM)',6)+`<select data-mcacm="${i}">${mcAcmOpts(g.acm)}</select><label class="f" style="margin-top:10px">Pintura da frente <span class="note" style="text-transform:none">(se a frente for pintada)</span></label>`+mcPintHTML(g,i,false)}
  else if(halo&&l3dFrImp()){h+=L('Pintura da frente',6).replace('</label>',' <span class="note" style="text-transform:none">(se a frente impressa for pintada)</span></label>')+mcPintHTML(g,i,false)}
+ else if(typeof acrTemFrente==='function'&&acrTemFrente()||!halo){const md=g.ad?'ad':(BI_BR(g.acr)&&!g._col?'tr':'cor');h+=L('Acrílico da frente',6)+biAcrHTML(md,`data-mcbi="${i}" data-v`,g.acr,BOLD_ACR.filter(x=>x[3]!=='Branco').map(x=>`<button type="button" class="mcChip${x[0]===g.acr?' on':''}" data-mcac="${i}" data-v="${esc(x[0])}"><i style="background:${x[2]}"></i>${esc(x[1])}</button>`).join(''),`<div style="margin-top:6px">${adPickHTML(g.adObj||(g.adObj={sel:{}}),i,'mx',ACR_AD_MARCAS())}</div>`)}
  else if(typeof acrTemFrente==='function'&&acrTemFrente()||!halo){h+=L('Cor do acrílico (Bold)',6)+`<details class="mcAcrD"><summary><span class="mcSel"><i style="background:${(BOLD_ACR.find(x=>x[0]===g.acr)||[])[2]||'#fff'}"></i>${esc(nomeA(g.acr))}</span><span class="mcTroca">trocar ▾</span></summary><div class="mcChips">${BOLD_ACR.map(x=>`<button type="button" class="mcChip${x[0]===g.acr?' on':''}" data-mcac="${i}" data-v="${esc(x[0])}"><i style="background:${x[2]}"></i>${esc(x[1])}</button>`).join('')}</div></details>
   <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:8px;font-weight:600"><input type="checkbox" data-mcad="${i}" ${g.ad?'checked':''}> Acrílico adesivado</label>${g.ad?`<div style="margin-top:6px">${adPickHTML(g.adObj||(g.adObj={sel:{}}),i,'mx',ACR_AD_MARCAS())}</div>`:''}`}
  if(mcTemLedT())h+=L('Cor do LED')+`<div class="leds">${LED_ALL.map(k=>`<button type="button" data-mcl="${i}" data-k="${k}" class="${!g.semLed&&+g.led===k?'sel':''}"><span class="sw" style="background:${LED_COLOR[k]||'#eee'}"></span><b>${ledNome(k)}</b></button>`).join('')}</div><button type="button" data-mcsl="${i}" class="semLedB${g.semLed?' on':''}">Sem LED</button>`;
@@ -2853,6 +2854,13 @@ function m1PintHTML(){const on=document.getElementById('m1Pint').checked,ed=!!wi
  else if(on){let ci={};try{ci=corInfo()||{}}catch(e){}const hex=(document.getElementById('pSw')||{}).value||'#ddd';h+=`<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><span style="width:34px;height:34px;border-radius:8px;border:1px solid #0003;background:${hex}"></span><div style="flex:1"><b>${esc(selEsc||'')} ${esc((document.getElementById('pCode')||{}).value||'')}</b><div class="note" style="margin:0">${esc((document.getElementById('pCor')||{}).value||'')} • ${esc((document.getElementById('pAcab')||{}).value||'')} • ${esc((document.getElementById('pTinta')||{}).value||'')}</div></div><button type="button" class="chip" data-m1pk="1" style="padding:6px 12px">editar</button></div>`}
  return h+'</div>'}
 function m1PintNoBox(){const b=document.getElementById('mc1Box');return !!(b&&!b.hidden&&!(typeof MC!=='undefined'&&MC&&MC.on)&&(b.querySelector('[data-m1pk]')))}
+function biTipo(){return true} // translúcido / colorido (cor ou adesivado) em todas as letras com acrílico na frente
+const BI_BR=c=>(BOLD_ACR.find(x=>x[0]===(c||''))||[])[3]==='Branco'||!c;
+function biSvg(col){return `<svg viewBox="0 0 150 130" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><rect width="150" height="130" fill="#2b2f36"/><path d="M40 20h22v56h36v20H40z" transform="translate(4 4)" fill="#111"/><path d="M40 20h22v56h36v20H40z" fill="${col?'url(#bg'+col+')':'#f8f9fa'}" stroke="${col?'#c92a2a':'#dee2e6'}" stroke-width="1.5"/>${col?`<defs><linearGradient id="bg${col}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".5" stop-color="#4dabf7"/><stop offset="1" stop-color="#ffd43b"/></linearGradient></defs>`:`<path d="M40 20h22v56h36v20H40z" fill="none" stroke="#fff" stroke-width="6" opacity=".35" style="filter:blur(3px)"/>`}<text x="75" y="122" font-size="9.5" font-weight="700" text-anchor="middle" fill="#dee2e6" font-family="sans-serif">${col?'acrílico colorido':'acrílico translúcido'}</text></svg>`}
+function biAcrHTML(mode,attr,cod,chips,adHTML){let h=`<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="l3dMod l3dEspB${mode==='tr'?' on':''}" ${attr}="tr"><i>${biSvg(0)}</i><div><b>Acrílico translúcido</b><span>Branco translúcido; a letra acende branca.</span></div></button><button type="button" class="l3dMod l3dEspB${mode!=='tr'?' on':''}" ${attr}="col"><i>${biSvg(1)}</i><div><b>Acrílico colorido</b><span>Escolha a cor do acrílico ou acrílico adesivado.</span></div></button></div>`;
+ if(mode!=='tr'){h+=`<div class="mcChips" style="max-height:none;margin-top:8px"><button type="button" class="mcChip${mode==='cor'?' on':''}" ${attr}="cor">Cor do acrílico</button><button type="button" class="mcChip${mode==='ad'?' on':''}" ${attr}="ad">Adesivado</button></div>`;
+  if(mode==='cor')h+=`<div class="mcChips" style="margin-top:8px">${chips}</div>`;else h+=adHTML}
+ return h}
 function mcLatHTML(){const b=document.getElementById('l3dLatBox'),r=document.getElementById('l3dLatRow');if(!b||b.hidden||!r)return'';return `<div class="mcG" style="--mc:#5f3dc4"><label class="f mcL" style="margin-top:0">Lateral da letra (todas as cores)</label><div style="display:flex;gap:10px;flex-wrap:wrap">${r.innerHTML}</div></div>`}
 function mcUI(){setTimeout(()=>{try{acrUI();renderLeds();updateBtn()}catch(e){}try{const mc=!!(MC&&MC.on),c=$('#l3dCor');if(c){c.style.display=mc?'none':'';const lb=c.previousElementSibling;if(lb&&lb.tagName==='LABEL')lb.style.display=mc?'none':'';let n=$('#l3dCorMC');if(!n){n=document.createElement('span');n.id='l3dCorMC';n.className='note';n.style.cssText='margin:0;color:#6741d9;font-weight:600';c.insertAdjacentElement('afterend',n)}n.textContent=mc?'Cor do filamento escolhida por cor do PDF (no quadro "Cores do PDF", logo abaixo do arquivo).':'';n.hidden=!mc}}catch(e){}},0);const box=$('#mcBox');if(!box)return;if(!MC||!src){box.hidden=true;box.innerHTML='';return}
   if(!MC.on){const cs=mcCores(src.paths);box.hidden=cs.length<2;box.innerHTML=cs.length<2?'':`<span class="note" style="margin:0">PDF com ${cs.length} cores — usando uma cor só. <a href="#" id="mcReabre" style="color:var(--pink)">Separar por cor</a></span>`;const a=$('#mcReabre');if(a)a.onclick=e=>{e.preventDefault();mcPergunta(cs)};return}
@@ -2864,6 +2872,7 @@ function mcUI(){setTimeout(()=>{try{acrUI();renderLeds();updateBtn()}catch(e){}t
   box.querySelectorAll('[data-mcfc]').forEach(el=>el.onclick=()=>{MC.grupos[+el.dataset.mcfc].fil=el.dataset.v;mcUI();resetOut()});
   box.querySelectorAll('[data-mcpk]').forEach(el=>el.onclick=()=>{const i=+el.dataset.mcpk,g=MC.grupos[i];if(MC.pintEdit===i){mcPickDevolve();MC.pintEdit=null;if(MC._glob){mcPickCarrega(MC._glob);MC._glob=null}}g.pEsc=el.dataset.v;mcUI();resetOut();try{updateBtn()}catch(e){}});
   box.querySelectorAll('[data-mcpab]').forEach(el=>el.onclick=()=>mcPickAbre(+el.dataset.mcpab));
+  box.querySelectorAll('[data-mcbi]').forEach(el=>el.onclick=()=>{const g=MC.grupos[+el.dataset.mcbi],v=el.dataset.v;if(v==='tr'){g._col=false;g.ad=false;g.acr=''}else if(v==='col'||v==='cor'){g._col=true;g.ad=false}else if(v==='ad'){g._col=true;g.ad=true;g.acr=''}mcUI();resetOut()});
   box.querySelectorAll('[data-mcpok]').forEach(el=>el.onclick=()=>mcPickFecha());
   box.querySelectorAll('[data-mcf]').forEach(el=>el.onchange=()=>{MC.grupos[+el.dataset.mcf].fil=el.value;resetOut()});
   box.querySelectorAll('[data-mce]').forEach(el=>el.onclick=()=>{MC.grupos[+el.dataset.mce].esp=+el.dataset.e;mcUI();resetOut()});
@@ -4399,7 +4408,10 @@ function acmCatalogo(esp){const out=[];ACM_CAT.filter(c=>c.esp.includes(+esp)).f
 
 /* ---------- regras ---------- */
 function acmFita(){return +tAcm.esp===4?'cv150':tAcm.fita}
-function acmRed(){if(!tAcm.on||tAcm.inst==='rente')return 0;return +tAcm.esp===4?12:acmFita()==='cv150'?10:9}
+// estrutura menor que a medida final (= medida da fresa do ACM): total 7 mm (ACM 3) / 9 mm (ACM 4) → por lado 3,5 / 4,5
+function acmRed(){if(!tAcm.on||tAcm.inst==='rente')return 0;return +tAcm.esp===4?4.5:3.5}
+// profundidade: no envelope a estrutura diminui 4 mm (ACM 3) / 5 mm (ACM 4) para a aba de trás encaixar
+function acmDRed(){if(!tAcm.on||tAcm.inst==='rente')return 0;return +tAcm.esp===4?5:4}
 // lados de cada face: livre (null), emenda (divisão em linha/empilhada) ou canto (L)
 function ladosFaces(faces,o){const Lf=layoutFaces(faces,o);const S=faces.map(()=>({l:null,r:null,t:null,b:null}));
   const dot=(u,v)=>u[0]*v[0]+u[1]*v[1];
@@ -4422,7 +4434,8 @@ function acmFaces(faces,o){const on=tAcm.on,env=on&&tAcm.inst!=='rente',r=acmRed
       if(!s){fl[k]=env;ai[k]=0;ins[k]=env?r:0}
       else if(s==='emenda'){fl[k]=env&&todas;ai[k]=jm/2;ins[k]=(fl[k]?r:0)+ai[k]}
       else{fl[k]=false;ai[k]=0;ins[k]=0}});
-    const g={...f,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&f.junta!=='fundo'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
+    const dR=acmDRed(),pp=(PERFIS[o&&o.perfil]||{}).p||0,bx=(+f.prof||0)>pp+20&&f.junta!=='fundo';const dAdd=bx?dR:(tAcm.inst==='env2'?dR:0);
+    const g={...f,...(bx&&dR?{prof:+f.prof-dR}:{}),_dAdd:dAdd,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&f.junta!=='fundo'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
     if(f.modo==='pers'){if(g.vaosV&&g.vaosV.length)g.vaosV=[g.vaosV[0]-ins.l,...g.vaosV.slice(1)];if(g.vaosH&&g.vaosH.length)g.vaosH=[g.vaosH[0]-ins.b,...g.vaosH.slice(1)]}
     return g})}
 function acmLargs(){const op=ACM_LARG[tAcm.esp]||ACM_LARG[3];return tAcm.chapa!=='auto'&&op.includes(+tAcm.chapa)?[+tAcm.chapa]:op}
@@ -4443,6 +4456,13 @@ function acmPeca(w,h,e,fl,lados){const el=lados.l?e:0,er=lados.r?e:0,eb=lados.b?
     if(lados.b){vin.push([[x1,y1],[x2,y1]]);if(ret>0)vin.push([[x1,y1-fl],[x2,y1-fl]])}
     if(lados.l){vin.push([[x1,y1],[x1,y2]]);if(ret>0)vin.push([[x1-fl,y1],[x1-fl,y2]])}
     if(lados.r){vin.push([[x2,y1],[x2,y2]]);if(ret>0)vin.push([[x2+fl,y1],[x2+fl,y2]])}}
+  // fresa nas quinas: na mesma linha do corte do recorte de cada canto (fresa V + corte), para as abas encaixarem na quina
+  const fr=[];if(e>0&&fl>0){const t=0;
+    if(lados.t&&lados.l){fr.push([[x1+t,y2],[x1+t,y2+fl]],[[x1-fl,y2-t],[x1,y2-t]])}
+    if(lados.t&&lados.r){fr.push([[x2-t,y2],[x2-t,y2+fl]],[[x2,y2-t],[x2+fl,y2-t]])}
+    if(lados.b&&lados.l){fr.push([[x1+t,y1-fl],[x1+t,y1]],[[x1-fl,y1+t],[x1,y1+t]])}
+    if(lados.b&&lados.r){fr.push([[x2-t,y1-fl],[x2-t,y1]],[[x2,y1+t],[x2+fl,y1+t]])}}
+  vin.push(...fr);
   let area=0;pts.forEach((q,i)=>{const p=pts[(i+1)%pts.length];area+=q[0]*p[1]-p[0]*q[1]});
   return {w,h,e,fl,ret,lados,bw:x3,bh:y3,pts,vin,area:Math.abs(area)/2,fx:[x1,x2],fy:[y1,y2]}}
 // divide a face em partes que caibam na chapa; emendas sobre as travas verticais quando der
@@ -4484,7 +4504,7 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
   comp.forEach((c,i)=>{const F=c.F,f=c.f;const isFd=i>0&&tFaces[i]&&tFaces[i].junta==='fundo';if(isFd&&lum)return;// luminoso: o fundo é o ACM branco, só cortado (sem bandeja)
     const nT0=tipos.length;const ins=f._in||{l:0,r:0,t:0,b:0},ai=f._ai||{l:0,r:0,t:0,b:0},lados=f._fl||{l:env,r:env,t:env,b:env};
     const X0=-ins.l+ai.l,X1=F.W+ins.r-ai.r,Y0=-ins.b+ai.b,Y1=F.H+ins.t-ai.t,H=Y1-Y0;
-    const fl=env?F.D:0,ret=tAcm.inst==='env2'?20:0,e=fl+ret;
+    const fl=env?F.D+(f._dAdd||0):0,ret=tAcm.inst==='env2'?20:0,e=fl+ret;
     // segmentos: com junta nas travas verticais do meio o ACM é cortado em cada trava
     const vi=F.vcs.slice(1,-1);const cuts=jt?vi:[];juntaM+=cuts.length*H/1000;const xs=[X0,...cuts.flatMap(x=>[x-jm/2,x+jm/2]),X1];const segs=[];for(let k=0;k<xs.length;k+=2)segs.push([xs[k],xs[k+1]]);
     const loc=[];const B=(x0,x1,y0,y1,z0,z1)=>loc.push({x0,x1,y0,y1,z0,z1});
@@ -4619,7 +4639,7 @@ function acmUI(){const box=$('#aBox');if(!box)return;$('#aOn').checked=tAcm.on;b
   document.querySelector('#aFita [data-m=vhb]').disabled=+tAcm.esp===4;
   const op=ACM_LARG[tAcm.esp];if(tAcm.chapa!=='auto'&&!op.includes(+tAcm.chapa))tAcm.chapa='auto';
   $('#aChapa').innerHTML=`<option value="auto">Automático (melhor aproveitamento)</option>`+op.map(w=>`<option value="${w}"${String(tAcm.chapa)===String(w)?' selected':''}>${f1(w/1000)} x 5,00 m</option>`).join('');
-  const r=acmRed();$('#aRed').innerHTML=tAcm.inst==='rente'?'Corte rente: ACM no tamanho exato da face; a estrutura fica na medida.':`A estrutura de metalon fica <b>${r} mm menor em cada lado</b> (${tAcm.esp} mm${+tAcm.esp===4?' sempre com CV 150':' + '+ACM_FITA[acmFita()]}) para o ACM fechar na medida final.`;
+  const r=acmRed();$('#aRed').innerHTML=tAcm.inst==='rente'?'Corte rente: ACM no tamanho exato da face; a estrutura fica na medida.':`A estrutura de metalon fica <b>${String(r*2).replace('.',',')} mm menor no total</b> (${String(r).replace('.',',')} mm de cada lado) e <b>${acmDRed()} mm menor na profundidade</b>, para o ACM ${tAcm.esp} mm fechar na medida final da fresa e a aba de trás encaixar.${tAcm.inst==='env2'?` Testeira sem profundidade: a aba lateral do ACM ganha ${acmDRed()} mm.`:''}`;
   const cat=acmCatalogo(tAcm.esp);const marcas=[...new Set(cat.filter(c=>!c.custom).map(c=>c.marca))];if(tAcm.marca&&tAcm.marca!=='Minhas cores'&&!marcas.includes(tAcm.marca))tAcm.marca='';
   $('#aMarca').innerHTML=marcas.map(m=>`<button class="chip${m===tAcm.marca?' on':''}" data-am="${esc(m)}" style="padding:9px 13px;font-size:13px">${esc(m)}</button>`).join('')+`<button class="chip${tAcm.marca==='Minhas cores'?' on':''}" data-am="Minhas cores" style="padding:9px 13px;font-size:13px">Outra / manual</button>`;
   $('#aCorBox').hidden=!tAcm.marca;$('#aManBox').hidden=tAcm.marca!=='Minhas cores';
@@ -10077,11 +10097,12 @@ $('#fdBorda').addEventListener('input',()=>{$('#fdBorda').dataset.mexeu='1';rese
   const leds=[...document.querySelectorAll('#ledPick [data-led]')].map(b=>+b.dataset.led);const ledCard=document.getElementById('ledCard');
   const fil=document.getElementById('l3dCor');const temFil=typeof mcImp3d==='function'&&mcImp3d()&&fil;
   const a=temAcr?acrSel():null,fv=temFil?(fil.value||''):'';
-  const key=JSON.stringify([document.getElementById('m1Pint').checked,!!window._m1Ed,window._m1Ed?0:(document.getElementById('pCode')||{}).value,selEsc,document.getElementById('semLed').checked,(document.getElementById('l3dFrH')||{}).value,(document.getElementById('l3dAcmCor')||{}).value,typeof mcHalo==='function'&&mcHalo(),temAcr,a&&a.cod,leds,selLed,temFil,fv,!document.getElementById('l3dLatBox').hidden,document.getElementById('l3dLatLuz').checked,document.getElementById('pintCard').hidden,document.getElementById('l3dCapa').checked,document.getElementById('l3dCapaLbl').hidden]);if(key===last&&!box.hidden){pintPlace();return}last=key;
+  const key=JSON.stringify([!!window._biCol,document.getElementById('acrAd').checked,document.getElementById('m1Pint').checked,!!window._m1Ed,window._m1Ed?0:(document.getElementById('pCode')||{}).value,selEsc,document.getElementById('semLed').checked,(document.getElementById('l3dFrH')||{}).value,(document.getElementById('l3dAcmCor')||{}).value,typeof mcHalo==='function'&&mcHalo(),temAcr,a&&a.cod,leds,selLed,temFil,fv,!document.getElementById('l3dLatBox').hidden,document.getElementById('l3dLatLuz').checked,document.getElementById('pintCard').hidden,document.getElementById('l3dCapa').checked,document.getElementById('l3dCapaLbl').hidden]);if(key===last&&!box.hidden){pintPlace();return}last=key;
   if(!temAcr&&!leds.length&&!temFil){devolve();box.hidden=true;box.innerHTML='';return}
   if(det)det.style.display=temAcr?'none':'';document.getElementById('acrBox').style.display=temAcr?'none':'';
   let n=0,h=`<div class="mcHead"><div class="mcQt">Configuração da letra</div></div><div class="mcG" style="--mc:#5f3dc4">`;
-  if(temAcr){const hx=(BOLD_ACR.find(x=>x[0]===a.cod)||[])[2]||'#fff';h+=`<label class="f mcL" style="margin-top:2px"><em>${++n}</em> Cor do acrílico (Bold)</label><details class="mcAcrD"><summary><span class="mcSel"><i style="background:${hx}"></i>${esc(a.nome)}</span><span class="mcTroca">trocar ▾</span></summary><div class="mcChips">${BOLD_ACR.map(x=>`<button type="button" class="mcChip${x[0]===a.cod?' on':''}" data-m1a="${esc(x[0])}"><i style="background:${x[2]}"></i>${esc(x[1])}</button>`).join('')}</div></details><div id="mc1Ad"></div>`}
+  if(temAcr&&biTipo()){const ad=document.getElementById('acrAd').checked;const md=ad?'ad':(BI_BR(a.cod)&&!window._biCol?'tr':'cor');h+=`<label class="f mcL" style="margin-top:2px"><em>${++n}</em> Acrílico da frente</label>`+biAcrHTML(md,'data-m1bi',a.cod,BOLD_ACR.filter(x=>x[3]!=='Branco').map(x=>`<button type="button" class="mcChip${x[0]===a.cod?' on':''}" data-m1a="${esc(x[0])}"><i style="background:${x[2]}"></i>${esc(x[1])}</button>`).join(''),'<div id="mc1Ad" style="margin-top:6px"></div>')}
+  else if(temAcr){const hx=(BOLD_ACR.find(x=>x[0]===a.cod)||[])[2]||'#fff';h+=`<label class="f mcL" style="margin-top:2px"><em>${++n}</em> Cor do acrílico (Bold)</label><details class="mcAcrD"><summary><span class="mcSel"><i style="background:${hx}"></i>${esc(a.nome)}</span><span class="mcTroca">trocar ▾</span></summary><div class="mcChips">${BOLD_ACR.map(x=>`<button type="button" class="mcChip${x[0]===a.cod?' on':''}" data-m1a="${esc(x[0])}"><i style="background:${x[2]}"></i>${esc(x[1])}</button>`).join('')}</div></details><div id="mc1Ad"></div>`}
   if(typeof mcHalo==='function'&&mcHalo())h+=`<label class="f mcL" style="margin-top:2px"><em>${++n}</em> Cor da frente (ACM)</label><select id="mc1Acm">${mcAcmOpts()}</select>`;
   if(typeof haloOn==='function'&&haloOn()&&!l3dFrAcr())h+=`<label class="f" style="margin-top:10px">Pintura da frente <span class="note" style="text-transform:none">(${l3dFrImp()?'se a frente impressa for pintada':'se a frente for pintada'})</span></label>${m1PintHTML()}`;
   const sl=document.getElementById('semLed').checked;const ledsV=leds.length?leds:(sl?(window._ledsAntes||LED_ALL):[]);if(leds.length)window._ledsAntes=leds;
@@ -10093,6 +10114,8 @@ $('#fdBorda').addEventListener('input',()=>{$('#fdBorda').dataset.mexeu='1';rese
   devolve();box.innerHTML=h+'</div>';box.hidden=false;pintPlace();{const pa=document.getElementById('mc1AcmPh');if(pa&&acmBx)pa.appendChild(acmBx)}const ph=document.getElementById('mc1Ad');if(ph){const lb=document.getElementById('acrAd').closest('label'),ab=document.getElementById('acrAdBox');ph.appendChild(lb);ph.appendChild(ab)}};
  box.addEventListener('change',e=>{if(e.target.id==='mc1Acm'){const o=document.getElementById('l3dAcmCor');o.value=e.target.value;o.dispatchEvent(new Event('change',{bubbles:true}))}});
  box.addEventListener('click',e=>{let b;
+  if(b=e.target.closest('[data-m1bi]')){const v=b.dataset.m1bi,ad=document.getElementById('acrAd'),ac=document.getElementById('acrCor');const setAd=x=>{if(ad.checked!==x){ad.checked=x;ad.dispatchEvent(new Event('change',{bubbles:true}))}};
+   if(v==='tr'){window._biCol=false;setAd(false);ac.value='';acrUI()}else if(v==='col'||v==='cor'){window._biCol=true;setAd(false)}else if(v==='ad'){window._biCol=true;ac.value='';acrUI();setAd(true)}try{resetOut()}catch(er){}last='';setTimeout(render,30);return}
   if(b=e.target.closest('[data-m1pk]')){const c=document.getElementById('m1Pint');const on=b.dataset.m1pk==='1';if(on&&!c.checked&&!selEsc){selEsc='PANTONE';escAberta=true;try{renderEsc()}catch(er){}}c.checked=on;window._m1Ed=on;c.dispatchEvent(new Event('change',{bubbles:true}));try{resetOut()}catch(er){}last='';setTimeout(render,30);return}
   if(e.target.closest('[data-m1pok]')){window._m1Ed=false;try{resetOut()}catch(er){}last='';setTimeout(render,30);return}
   if(document.getElementById('mc1Ad')&&document.getElementById('mc1Ad').contains(e.target)){const L=[acrAdObj()];adPickClick(e,'ax',L,()=>{document.getElementById('acrAdSel').value=JSON.stringify(L[0].sel||{});acrUI();if(typeof resetOut==='function')resetOut()});return}
