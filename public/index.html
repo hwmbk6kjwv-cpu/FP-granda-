@@ -733,7 +733,7 @@ main img:not(.pg img):not(header img){cursor:zoom-in}
         <label class="f">Espessura</label>
         <div class="leds" id="aEsp"><button data-m="3"><b>3 mm</b><span class="note" style="display:block">chapas 1,22 ou 1,50 x 5,00</span></button><button data-m="4"><b>4 mm</b><span class="note" style="display:block">chapas 1,25 ou 1,50 x 5,00 • sempre CV 150</span></button></div>
         <label class="f">Instalação</label>
-        <div class="leds" id="aInst"><button data-m="rente"><b>Corte rente</b><span class="note" style="display:block">exato no tamanho da face</span></button><button data-m="env1"><b>Envelope 1 dobra</b><span class="note" style="display:block">dobra na lateral até o fim do perfil</span></button><button data-m="env2"><b>Envelope 2 dobras</b><span class="note" style="display:block">lateral + 20 mm atrás • parafusado</span></button></div>
+        <div class="leds" id="aInst"><button data-m="rente"><b>Corte rente</b><span class="note" style="display:block">exato no tamanho da face</span></button><button data-m="env1"><b>Envelope 1 dobra</b><span class="note" style="display:block">dobra na lateral até o fim do perfil</span></button><button data-m="env2"><b>Envelope 2 dobras</b><span class="note" style="display:block">lateral + 20 mm atrás • parafusado</span></button><button data-m="volta"><b>Toda a volta</b><span class="note" style="display:block">envelope 1 dobra + ACM fechando o fundo</span></button></div>
         <label class="chip" style="display:inline-flex;gap:8px;align-items:center;padding:9px 12px;font-size:13px;margin-top:10px"><input type="checkbox" id="aJT"> Junta de dilatação em cada trava vertical do meio</label>
         <p class="note" style="margin:4px 0 0">Com junta, as travas verticais do meio passam a ser metalon 20x40 (40 de face) e o ACM é cortado em cada trava.</p>
         <div id="aEmBox" hidden>
@@ -4381,7 +4381,7 @@ $('#tDivMsg').addEventListener('click',e=>{if(e.target.closest('[data-redividall
 
 /* ================= ACM nas testeiras ================= */
 const ACM_LEN=5000;const ACM_LARG={3:[1220,1500],4:[1250,1500]};
-const ACM_INST={rente:'Corte rente',env1:'Envelope 1 dobra',env2:'Envelope 2 dobras'};
+const ACM_INST={rente:'Corte rente',env1:'Envelope 1 dobra',env2:'Envelope 2 dobras',volta:'ACM em toda a volta (envelope 1 dobra + fundo)'};
 const ACM_FITA={vhb:'VHB comum',cv150:'CV 150'};
 const ACM_CORTE='#ff00c0',ACM_VINCO='#00e1ff';
 let tAcm={on:false,esp:3,inst:'rente',fita:'vhb',chapa:'auto',marca:'',cor:null,jt:false,jmm:5,je:false,envT:'ext'};
@@ -4539,13 +4539,17 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
     const vInt=frente.filter(m=>/^Vertical interna/.test(m.tipo));
     if(tAcm.inst==='rente')frente.forEach(faixa);
     else{vInt.forEach(faixa);
-      if(tAcm.inst==='env1'){const zc=F.box?F.D-F.p/2:F.p/2,z0=zc-FT/2,z1=zc+FT/2;if(lados.t)T(0,F.W,F.H,F.H+ft,z0,z1);if(lados.b)T(0,F.W,-ft,0,z0,z1);if(lados.l)T(-ft,0,0,F.H,z0,z1);if(lados.r)T(F.W,F.W+ft,0,F.H,z0,z1);
+      if(tAcm.inst==='env1'||tAcm.inst==='volta'){const zc=F.box?F.D-F.p/2:F.p/2,z0=zc-FT/2,z1=zc+FT/2;if(lados.t)T(0,F.W,F.H,F.H+ft,z0,z1);if(lados.b)T(0,F.W,-ft,0,z0,z1);if(lados.l)T(-ft,0,0,F.H,z0,z1);if(lados.r)T(F.W,F.W+ft,0,F.H,z0,z1);
         if(!lados.l||!lados.r)frente.filter(m=>/^Vertical (quadro|externa)/.test(m.tipo)||m.tipo==='Vertical quadro frontal').filter(m=>(!lados.l&&m.x0<1)||(!lados.r&&m.x1>F.W-1)).forEach(faixa)}
       else if(!vInt.length)frente.filter(m=>/^Vertical/.test(m.tipo)).forEach(faixa)}
     // parafusos brocantes Phillips cabeça chata no retorno (por trás), a cada 600 mm
     if(tAcm.inst==='env2'){const zz=fl+t-d;const linha=(xa,ya,xb,yb)=>{const len=Math.hypot(xb-xa,yb-ya);const k=Math.max(2,Math.ceil(len/600)+1);
         for(let j=0;j<k;j++){const u=j/(k-1);const x=xa+(xb-xa)*u,y=ya+(yb-ya)*u;const p=paraMundo(c,{x0:x,x1:x,y0:y,y1:y,z0:zz,z1:zz});paraf++;pontos.push([p.x0,p.y0,p.z0]);boxes.push(paraMundo(c,{x0:x-10,x1:x+10,y0:y-10,y1:y+10,z0:fl+t,z1:fl+t+5,cor:'#e03131',acm:true}));boxes.push(paraMundo(c,{x0:x-2,x1:x+2,y0:y-2,y1:y+2,z0:fl-25,z1:fl+t,cor:'#495057',acm:true}))}};
       const m=ret/2,g=ret+30;segs.forEach(([sa,sb],si)=>{if(lados.t)linha(sa+g,Y1-m,sb-g,Y1-m);if(lados.b)linha(sa+g,Y0+m,sb-g,Y0+m)});if(lados.l)linha(X0+m,Y0+g,X0+m,Y1-g);if(lados.r)linha(X1-m,Y0+g,X1-m,Y1-g)}
+    // toda a volta: ACM fechando o fundo (por trás da estrutura), parafusado no contorno de trás
+    if(tAcm.inst==='volta'&&!isFd){const zb=fl;const dvF=acmDivide(X1-X0+2*t,H+2*t,0,0,{t:false,b:false,l:false,r:false},[],SWmax);dvF.pecas.forEach((p,k)=>tipos.push({...p,face:i+1,seg:0,parte:k+1,nPartes:dvF.pecas.length,emenda:null,x0f:X0+ins.l+(k?dvF.emendas[k-1]:0),y0f:Y0+ins.b,forro:'fundo (tampa de trás)'}));
+      const bk=[];bk.push({x0:X0-t,x1:X1+t,y0:Y0-t,y1:Y1+t,z0:zb,z1:zb+t});bk.forEach(b=>{boxes.push(paraMundo(c,{...b,cor:hex,op:0.6,acm:true}));expl.push(paraMundo(c,{...b,z0:b.z0+d,z1:b.z1+d,cor:hex,wire:true}))});
+      const per=2*((X1-X0)+H);paraf+=Math.max(4,Math.ceil(per/600));}
   });
   // ACM vazado: o recorte da arte entra em cada peça (FP da planificação e arquivo da router)
   let vazA=null;try{const ap=tAcm.apl;if(ap&&ap.tipo==='vazado'&&ap.polys&&ap.polys.length){const F=frenteTesteira({o});const fIdx={};F.faces.forEach(f=>fIdx[f.i+1]=f);const Q=aplPos(F,ap);const k=Q.w/ap.w0;const art=ap.polys.map(q=>q.map(([x,y])=>[Q.x+x*k,Q.y+y*k]));const d=30;vazA={art,Q,FD:{x:Q.x-d,y:Q.y-d,w:Q.w+2*d,h:Q.h+2*d},cx:vazCaixa()?vazCxRect(art):null,rasg:vazCaixa()?[]:rasgosFundo(comp,F).map(q=>[[q.x0,q.y0],[q.x1,q.y0],[q.x1,q.y1],[q.x0,q.y1]]),FW:F.W,FH:F.H,ress:!!(ap.fc&&ap.fc.modo==='ress'),nome:vazDesc(),e:vazE(),fdOn:vazTemFd(),fdNome:vazFdDesc(),fdE:vazFdE(),lw:ap.lw||1.2};
@@ -4594,7 +4598,7 @@ function acmPaginas(A,o,ctx,pages,tags){const pg={setor:'ROUTER'};
       if(p.nPartes>1)P.push({t:'text',x:cx+2,y:cy+CH-2,s:'EMENDA '+(g.p.emenda===false?'FORA DA TRAVA — PREVER REFORÇO':'SOBRE TRAVA VERTICAL'),size:2.2,bold:true,color:'#c92a2a'})});
     const ix=222;acmInfoRows(A,o).forEach(([k,v],j)=>{const y=44+j*8;P.push({t:'text',x:ix,y,s:k,size:2.2,color:'#868e96'},{t:'text',x:ix,y:y+3.6,s:fit(v,66,2.6),size:2.6,bold:true,color:'#000000'})});
     let y=44+acmInfoRows(A,o).length*8+2;acmLegenda(P,ix,y);y+=12;if((A.tipos||[]).some(t=>t.vaz&&t.vaz.length)){P.push({t:'text',x:ix,y,s:'ACM VAZADO: ARQUIVO ESPELHADO',size:2.4,bold:true,color:'#e8590c'},{t:'text',x:ix,y:y+3.4,s:'(corte pelo verso — FP vista pela frente)',size:2.1,color:'#e8590c'});y+=8}
-    const nota=A.env?[`Abas = profundidade da estrutura${tAcm.inst==='env2'?' + 20 mm de retorno atrás':''}.`,'Recortes nos cantos para dobrar sem sobrepor.',tAcm.inst==='env2'?`Retorno parafusado POR TRÁS da testeira: ${A.paraf} brocantes Phillips cab. chata (a cada 600 mm).`:'Fita nas laterais dos tubos e nas travas verticais.']:['Corte rente: peça no tamanho exato da face.','Fita em toda a frente da estrutura.'];
+    const nota=A.env?[`Abas = profundidade da estrutura${tAcm.inst==='env2'?' + 20 mm de retorno atrás':''}.`,'Recortes nos cantos para dobrar sem sobrepor.',tAcm.inst==='env2'?`Retorno parafusado POR TRÁS da testeira: ${A.paraf} brocantes Phillips cab. chata (a cada 600 mm).`:tAcm.inst==='volta'?`Fita nas laterais dos tubos; fundo de ACM parafusado por trás: ${A.paraf} brocantes (a cada 600 mm).`:'Fita nas laterais dos tubos e nas travas verticais.']:['Corte rente: peça no tamanho exato da face.','Fita em toda a frente da estrutura.'];
     nota.forEach((t,j)=>P.push({t:'text',x:ix,y:y+j*3.6,s:fit(t,66,2.2),size:2.2,color:'#000000'}));
     pages.push(P);tags.push('ACM')}
   // aproveitamento das chapas
@@ -4678,7 +4682,7 @@ function acmMontagem(A,M,o,ctx,pages,tags){const P=[];frame(P,ctx,{setor:'MONTAG
   const ix=214;let y=44;const linha=(k,v)=>{P.push({t:'text',x:ix,y,s:k,size:2.2,color:'#868e96'},{t:'text',x:ix,y:y+3.6,s:fit(v,68,2.4),size:2.4,bold:true,color:'#000000'});y+=8};
   linha('MODELO:',acmModelo().toUpperCase());linha('ACM:',`${A.t} MM — ${acmDesc().toUpperCase()}`);linha('INSTALAÇÃO:',ACM_INST[tAcm.inst].toUpperCase());
   linha('FITA DUPLA FACE:',`${ACM_FITA[A.fitaTipo].toUpperCase()} 15 MM — ${f1(A.fitaTot)} M`);
-  if(tAcm.inst==='env2')linha('PARAFUSOS (POR TRÁS):',`${A.paraf} BROCANTES PHILLIPS CAB. CHATA`);
+  if(tAcm.inst==='env2'||tAcm.inst==='volta')linha('PARAFUSOS (POR TRÁS):',`${A.paraf} BROCANTES PHILLIPS CAB. CHATA`);
   if(A.r)linha('ESTRUTURA:',`${A.r} MM MENOR POR LADO`);if(acmJuntaTxt())linha('JUNTA DE DILATAÇÃO:',acmJuntaTxt());
   y+=1;const leg=[['rect','#ff7b00','Fita dupla face 15 mm'],['line',A.hex,'ACM (afastado da estrutura)'],['rect','#d5d9de','Estrutura de metalon']];if(tAcm.inst==='env2')leg.push(['dot','#212529','Brocante por trás, a cada 600 mm']);
   leg.forEach(([k,c,t])=>{if(k==='rect')P.push({t:'rect',x:ix,y:y-2.4,w:7,h:2.8,fill:c,stroke:'#1a1a1a',lw:0.1});else if(k==='line')P.push({t:'rect',x:ix,y:y-2.4,w:7,h:2.8,stroke:(c==='#f7f7f5'||c==='#ffffff')?'#868e96':c,lw:0.5});else P.push({t:'circle',x:ix+3.5,y:y-1,r:1,fill:c,stroke:'#fff',lw:0.15});
@@ -4686,6 +4690,7 @@ function acmMontagem(A,M,o,ctx,pages,tags){const P=[];frame(P,ctx,{setor:'MONTAG
   y+=2;P.push({t:'text',x:ix,y,s:'SEQUÊNCIA DE MONTAGEM',size:2.6,bold:true,color:'#1971c2'});y+=4.4;
   const passos={rente:['Limpar a frente da estrutura com álcool isopropílico.','Aplicar a fita em TODA a frente da estrutura (contorno, travas verticais e horizontais).','Retirar o liner e alinhar o ACM rente às bordas da estrutura.','Pressionar o ACM em toda a área da fita.'],
     env1:['Dobrar o ACM nos vincos (abas laterais).','Limpar a estrutura com álcool isopropílico.',(M.comp.some(c=>c.F.box)?'Aplicar a fita nas LATERAIS dos tubos do contorno DE TRÁS (fundo) e na frente das travas verticais.':'Aplicar a fita nas LATERAIS dos tubos do contorno e na frente das travas verticais.'),'Encaixar o ACM pela frente e pressionar a frente e as abas.'],
+    volta:['Dobrar o ACM da frente nos vincos (abas laterais) e encaixar com fita nas laterais dos tubos.','Limpar o contorno de trás da estrutura com álcool isopropílico.','Colocar a tampa de ACM do fundo por trás, cobrindo as abas.','Parafusar o fundo no contorno de trás: brocante Phillips cabeça chata a cada 600 mm.'],
     env2:['Dobrar abas e retornos nos vincos (cantos do retorno a 45°).','Limpar as travas verticais com álcool isopropílico.','Aplicar a fita SÓ nas travas verticais.','Encaixar o ACM e parafusar POR TRÁS da testeira: o retorno no tubo de trás, brocante Phillips cabeça chata a cada 600 mm.']}[tAcm.inst];
   passos.forEach((s,k)=>{const ws=s.split(' ');let ln='',ls=[];ws.forEach(w=>{if((ln+' '+w).length>44){ls.push(ln);ln=w}else ln=ln?ln+' '+w:w});ls.push(ln);
     ls.forEach((l,j)=>P.push({t:'text',x:ix+(j?4:0),y:y+j*3.3,s:(j?'':`${k+1}. `)+l,size:2.3,color:'#000000'}));y+=ls.length*3.3+1.2});
@@ -4957,7 +4962,7 @@ function aplPlanif(M,o,ctx,pages,tags){const ap=tAcm.apl;if(!tAcm.on||!ap||ap.ti
   for(let pi=0;pi<pecas.length;pi+=POR){const lote=pecas.slice(pi,pi+POR);const P=[];frame(P,ctx,{setor:'P1'});
     P.push({t:'text',x:18,y:31,s:`${o.un}X`,size:7,bold:true,italic:true,color:'#000000'});
     P.push({t:'text',x:PW/2,y:30,s:'ADESIVO NAS PEÇAS DE ACM PLANIFICADAS',size:4.2,bold:true,color:'#000000',anchor:'middle'});
-    P.push({t:'text',x:PW/2,y:35,s:fit(`Aplicar o adesivo com a peça ainda plana, ANTES DE DOBRAR — ${{env1:'envelope 1 dobra',env2:'envelope 2 dobras',rente:'corte rente'}[tAcm.inst]} • cotas a partir do corte externo`,260,2.5),size:2.5,color:'#555555',anchor:'middle'});
+    P.push({t:'text',x:PW/2,y:35,s:fit(`Aplicar o adesivo com a peça ainda plana, ANTES DE DOBRAR — ${{env1:'envelope 1 dobra',env2:'envelope 2 dobras',rente:'corte rente',volta:'envelope 1 dobra + fundo'}[tAcm.inst]} • cotas a partir do corte externo`,260,2.5),size:2.5,color:'#555555',anchor:'middle'});
     const top=42,bot=160,hh=(bot-top)/lote.length;
     lote.forEach(({t,ad,aA,aF},k)=>{const R={x:40,y:top+k*hh+5,w:200,h:hh-14};const s=Math.min(R.w/t.bw,R.h/t.bh);const ox=R.x+(R.w-t.bw*s)/2,oy=R.y;
       const X=x=>ox+x*s,Y=y=>oy+(t.bh-y)*s;
@@ -5689,7 +5694,7 @@ function matTesteira(M,o){const N=[];const lista=M.lista||[];
     const fm=A.fitaTot||0;if(fm>0){const cv=A.fitaTipo==='cv150';N.push({k:`fita|${A.fitaTipo}`,desc:`Fita dupla face ${cv?'VHB CV150':'VHB 4910'} 15 mm — rolo 33 m`,q:Math.ceil(fm/33),un:'un',uso:`${f1(fm)} m de fita`,busca:{must:['VHB','15MM',cv?'CV150':'4910']}})}
     if(A.juntaM>0){const cor=(tAcm.jcor||'PRETO').toUpperCase();const w=+tAcm.jmm||5,d=Math.max(6,w);const ml=A.juntaM*w*d*1.15;const sach=Math.max(1,Math.ceil(ml/300));
       N.push({k:'acm|silicone|'+cor,desc:`Silicone neutro DOWSIL 791 ${cor} — tubo 300 ml`,q:sach,un:'un',uso:`junta de dilatação ${w} mm: ${f1(A.juntaM)} m (${Math.round(ml)} ml c/ 15% de perda)`,busca:{must:['DOWSIL 791',cor,'300ML']}})}
-    if(A.paraf)N.push({k:'acm|brocante',desc:'Parafuso brocante (retorno do ACM)',q:A.paraf,un:'un',uso:'envelope 2 dobras',busca:{must:['BROCANTE'],want:['4.2X19']}});
+    if(A.paraf)N.push({k:'acm|brocante',desc:'Parafuso brocante (retorno do ACM)',q:A.paraf,un:'un',uso:tAcm.inst==='volta'?'fundo do ACM (toda a volta)':'envelope 2 dobras',busca:{must:['BROCANTE'],want:['4.2X19']}});
     const ap=tAcm.apl;if(ap&&ap.tipo==='adesivo'){let mL=0;const T=A._faixa;if(T)mL+=T.tiras.reduce((s,t)=>s+t.W*t.q,0)/1000;
       if(ap.polys&&ap.polys.length){const Q=aplPos(frenteTesteira(M),ap);const rolo=adesRolo(ap.cor);mL+=Math.ceil((Q.h+40)/rolo)*(Q.w+40)/1000*o.un}
       if(mL>0){const c2=ap.cor;N.push({k:`ades|${c2?c2.marca+'|'+(c2.cod||'')+'|'+c2.nome:''}`,desc:`Adesivo ${c2?adesDesc(c2):'(cor a definir)'}`,q:Math.round(mL*100)/100,un:'m',uso:'adesivo no ACM (+2 cm de sobra)',busca:buscaAdesivo(c2)})}}}
