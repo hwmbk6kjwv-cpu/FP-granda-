@@ -805,7 +805,7 @@ main img:not(.pg img):not(header img){cursor:zoom-in}
     </div>
     <div class="card" style="margin:0">
       <h2 class="edVt">3D <span class="note" style="font-weight:400">— arraste para girar, pince para zoom</span><button type="button" class="edZoom" title="Ampliar">⤢</button></h2>
-      <div class="v3wrap"><canvas id="t3d"></canvas><div class="v3bar"><button data-v3="iso">3D</button><button data-v3="frente">Frente</button><button data-v3="lado">Lateral</button><button data-v3="topo">Topo</button><button data-v3="tras">Trás</button><button id="v3Afastar" title="Afastar as faces uns 30 cm uma da outra" style="border-color:#7048e8;color:#7048e8">Afastar</button></div></div>
+      <div class="v3wrap"><canvas id="t3d"></canvas><div class="v3bar"><button data-v3="iso">3D</button><button data-v3="frente">Frente</button><button data-v3="lado">Lateral</button><button data-v3="topo">Topo</button><button data-v3="tras">Trás</button><button id="v3Afastar" title="Afastar as faces uns 30 cm uma da outra" style="border-color:#7048e8;color:#7048e8">Afastar</button><button id="v3Acm" title="Mostrar o ACM no 3D" style="border-color:#d6336c;color:#d6336c" hidden>ACM: ver</button></div></div>
       <div id="t3dNote" hidden><p class="note">Visualizador 3D indisponível neste aparelho — mostrando a isométrica.</p><div id="t3dAlt"></div></div>
       <div id="t3dInfo"></div>
     </div>
@@ -4086,7 +4086,7 @@ function v3Set(boxes){if(!v3Init())return false;
   if(v3Fit){V3.R=span*2.1;v3Fit=false}
   v3Draw();return true}
 // "Afastar": separa as faces uns 30 cm uma da outra no 3D (só visual)
-let v3Afastar=false;
+let v3Afastar=false,v3AcmM='ver';
 function v3Afasta(bs){if(!v3Afastar)return bs;const G={};bs.forEach(b=>{if(b.fi==null)return;const g=G[b.fi]||(G[b.fi]={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});['x','y','z'].forEach(a=>{g[a+'0']=Math.min(g[a+'0'],b[a+'0']);g[a+'1']=Math.max(g[a+'1'],b[a+'1'])})});
   const ks=Object.keys(G);if(ks.length<2)return bs;const cen=k=>['x','y','z'].map(a=>(G[k][a+'0']+G[k][a+'1'])/2);const C=ks.map(cen);const m=[0,1,2].map(j=>C.reduce((s,c)=>s+c[j],0)/C.length);
   let dmin=1e9;for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const d=Math.hypot(C[i][0]-C[j][0],C[i][1]-C[j][1],C[i][2]-C[j][2]);if(d>1)dmin=Math.min(dmin,d)}const f=300/dmin;
@@ -4146,7 +4146,7 @@ function tAtualizar(){clearTimeout(tTimer);tTimer=setTimeout(tRender,90)}
 function tRender(){if(tModo==='desenho'){dRender3D();return}
   syncAuto();if(!$('#tEd').contains(document.activeElement)&&!edDrag)renderEditor();
   try{const r=buildTesteira();lastBuild=r;
-    const ok3=v3Set(v3Afasta(r.M.acm?r.M.boxes.concat(r.M.acm.boxes):r.M.boxes));$('#t3dNote').hidden=ok3;
+    {const ab=$('#v3Acm');if(ab){ab.hidden=!r.M.acm;ab.textContent={ver:'ACM: ver',solido:'ACM: sólido',oculto:'ACM: oculto'}[v3AcmM];ab.classList.toggle('on',v3AcmM!=='oculto')}}const acmB=r.M.acm&&v3AcmM!=='oculto'?r.M.acm.boxes.map(b=>b.op&&v3AcmM==='solido'?{...b,op:0}:b):[];const ok3=v3Set(v3Afasta(r.M.boxes.concat(acmB)));$('#t3dNote').hidden=ok3;
     if(!ok3){const P=[];isoPrims(P,r.M.boxes,{x:10,y:10,w:PW-20,h:PH-20});$('#t3dAlt').innerHTML=toSVG(P)}
     const bb=bbox3(r.M.boxes.filter(b=>!b.fix));
     {const gr=tFaces.map((f,i)=>passaLim(f)?i+1:0).filter(Boolean);if(gr.length)$('#tDivMsg').innerHTML=`<div class="msg warn"><b>Face ${gr.join(', ')}</b> passa do limite de 6.000 x 2.100 mm (um lado até 6.000 e o outro até 2.100). Escolha como dividir: <div class="row" style="gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap"><b style="font-size:12px">Nas travas</b> <span class="note" style="margin:0">(corta na trava mais perto de 6 m, sem passar; o saldo fica na última peça)</span></div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn pink sm" id="tDivBtnT" data-dir="V" data-divmodo="travas">Dividir nas travas (largura)</button><button class="btn pink sm" id="tDivBtnTH" data-dir="H" data-divmodo="travas">Dividir nas travas (altura)</button></div><div class="row" style="gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><b style="font-size:12px">Em partes iguais</b></div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn ghost sm" id="tDivBtn" data-dir="V" data-divmodo="igual" title="cortes em pé: divide a largura">Na vertical (largura)</button><button class="btn ghost sm" id="tDivBtnH" data-dir="H" data-divmodo="igual" title="cortes deitados: divide a altura">Na horizontal (altura)</button><button class="btn ghost sm" id="tDivBtnA" data-dir="A" data-divmodo="igual">Automático</button><button class="btn ghost sm" id="tDivManter">Manter a estrutura original</button></div></div>`;else if(/tDivBtn/.test($('#tDivMsg').innerHTML))$('#tDivMsg').innerHTML=''}
@@ -4226,7 +4226,7 @@ document.querySelectorAll('[data-modelo]').forEach(b=>b.onclick=()=>{const a=tFa
   renderFaces();v3Fit=true;tAtualizar()});
 $('#tPgPick').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b)return;tSelPage=b.dataset.pg;tRender()};
 document.querySelectorAll('[data-v3]').forEach(b=>b.onclick=()=>v3View(b.dataset.v3));
-{const ab=$('#v3Afastar');if(ab)ab.onclick=()=>{v3Afastar=!v3Afastar;ab.classList.toggle('on',v3Afastar);ab.textContent=v3Afastar?'Juntar':'Afastar';tRender()}}
+{const ab=$('#v3Afastar');if(ab)ab.onclick=()=>{v3Afastar=!v3Afastar;ab.classList.toggle('on',v3Afastar);ab.textContent=v3Afastar?'Juntar':'Afastar';tRender()}}{const ac=$('#v3Acm');if(ac)ac.onclick=()=>{v3AcmM={ver:'solido',solido:'oculto',oculto:'ver'}[v3AcmM];tRender()}}
 $('#tFixBox').addEventListener('change',e=>{const id=e.target.dataset.fx;if(!id)return;if(e.target.checked)fixSel.add(id);else fixSel.delete(id);tAtualizar()});
 document.querySelectorAll('#tOpts input,#tOpts select,#tOpts textarea').forEach(i=>i.addEventListener('input',tAtualizar));
 ['#os','#cliente','#vendedor','#projetista','#endereco','#entrega'].forEach(s=>{const el=$(s);if(el)el.addEventListener('input',()=>{if(!$('#tab-testeiras').hidden)tAtualizar()})});
