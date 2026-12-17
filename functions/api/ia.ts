@@ -7,7 +7,7 @@ export const onRequest: PagesFunction<Env> = async ({ request: req, env }) => {
   const body: any = await req.json().catch(() => null);
   if (!body || !Array.isArray(body.messages) || !body.messages.length) return Response.json({ erro: "pedido inválido" }, { status: 400 });
   const msgs = body.messages.slice(-12).map((m: any) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") as any }));
-  const imgs: any[] = Array.isArray(body.images) ? body.images.slice(0, 2) : [];
+  const imgs: any[] = Array.isArray(body.images) ? body.images.slice(0, 8) : [];
   if (imgs.length) { const last = msgs[msgs.length - 1]; last.content = [...imgs.map((im) => ({ type: "image", source: { type: "base64", media_type: im.media_type || "image/png", data: im.data } })), { type: "text", text: last.content }]; }
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: env.MODELO_IA || "claude-sonnet-5-5", max_tokens: 12000, stream: true, messages: msgs }) });

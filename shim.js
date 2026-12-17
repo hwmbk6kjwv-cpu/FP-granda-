@@ -58,7 +58,7 @@
     for(;;){const {done,value}=await rd.read();if(done)break;const d=dec.decode(value,{stream:true});text+=d;if(opts.onText)opts.onText({text,delta:d})}
     const k=text.indexOf('\u0000ERRO:');if(k>=0)throw Object.assign(new Error(text.slice(k+6)),{code:'error',text:text.slice(0,k)});
     return{text,truncated:false}}
-  sample.json=async(i,o)=>JSON.parse((await sample(i,o)).text);sample.limits=async()=>({images:true});
+  sample.json=async(i,o)=>{const t=(await sample(i,o)).text;try{return JSON.parse(t)}catch(e){const m=t.match(/```(?:json)?\s*([\s\S]*?)```/);const u=m?m[1]:t;const a=u.indexOf('{'),b=u.lastIndexOf('}');if(a>=0&&b>a)return JSON.parse(u.slice(a,b+1));throw e}};sample.limits=async()=>({images:true});
   const NS={db,assets,downloads,sample};
   window.claude={use:async n=>{await pronto;return NS[n]||null}};
 })();
