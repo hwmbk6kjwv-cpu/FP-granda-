@@ -807,7 +807,7 @@ main img:not(.pg img):not(header img){cursor:zoom-in}
     </div>
     <div class="card" style="margin:0">
       <h2 class="edVt">3D <span class="note" style="font-weight:400">— arraste para girar, pince para zoom</span><button type="button" class="edZoom" title="Ampliar">⤢</button></h2>
-      <div class="v3wrap"><canvas id="t3d"></canvas><div class="v3bar"><button data-v3="iso">3D</button><button data-v3="frente">Frente</button><button data-v3="lado">Lateral</button><button data-v3="topo">Topo</button><button data-v3="tras">Trás</button><button id="v3Afastar" title="Afastar as faces uns 30 cm uma da outra" style="border-color:#7048e8;color:#7048e8">Afastar</button><button id="v3Acm" title="Mostrar o ACM no 3D" style="border-color:#d6336c;color:#d6336c" hidden>ACM: ver</button></div><div id="v3ExpBox" class="v3exp" hidden><button type="button" id="v3ExpPlay" title="Abrir e fechar o ACM">▶</button><span>Fechado</span><input type="range" id="v3ExpR" min="0" max="100" value="0"><span>Aberto</span></div></div>
+      <div class="v3wrap"><canvas id="t3d"></canvas><div class="v3bar"><button data-v3="iso">3D</button><button data-v3="frente">Frente</button><button data-v3="lado">Lateral</button><button data-v3="topo">Topo</button><button data-v3="tras">Trás</button><button id="v3Afastar" title="Afastar as faces uns 30 cm uma da outra" style="border-color:#7048e8;color:#7048e8">Afastar</button><button id="v3Acm" title="Mostrar o ACM no 3D" style="border-color:#d6336c;color:#d6336c" hidden>ACM: ver</button></div><div id="v3ExpBox" class="v3exp" hidden><button type="button" id="v3ExpPlay" title="Montar o ACM: começa planificado, dobra e encaixa na estrutura">▶</button><span>Planificada</span><input type="range" id="v3ExpR" min="0" max="100" value="100"><span>Montada</span></div></div>
       <div id="t3dNote" hidden><p class="note">Visualizador 3D indisponível neste aparelho — mostrando a isométrica.</p><div id="t3dAlt"></div></div>
       <div id="t3dInfo"></div>
     </div>
@@ -3922,7 +3922,12 @@ function folhaFace(P,c,o,nFaces){
   const latW=Math.min(20,Math.max(4,F.D*0.05))+16;const FY=48;
   const opA=temRef?null:{FW:PW-12-24-latW-14,FH:126-FY-16,A:1},opB={FW:214-24-latW-14,FH:168-FY-18};
   const sA=opA?Math.min(opA.FW/F.W,opA.FH/F.H):0,sB=Math.min(opB.FW/F.W,opB.FH/F.H);const op=sA>sB?opA:opB;
-  const FX=26,FW=op.FW,FH=op.FH;const s=Math.min(FW/F.W,FH/F.H);const ox=FX+(FW-F.W*s)/2,oy=FY+(FH-F.H*s)/2;
+  // 3D da peça com as medidas: ao lado (peça alta) ou embaixo (peça comprida), onde a frente perde menos escala
+  const FX=26,Wt=op.FW,Ht=op.FH;const HB=Math.min(Ht,166-FY-18-40);const sSd=Math.min(Wt*0.6/F.W,Ht/F.H),sBx=Math.min(Wt/F.W,HB/F.H);const lado=sSd>=sBx;
+  const FW=lado?Wt*0.6:Wt,FH=lado?Ht:HB;const s=Math.min(FW/F.W,FH/F.H);const ox=FX+(FW-F.W*s)/2,oy=FY+(FH-F.H*s)/2;
+  {const yb=oy+F.H*s+18;const R=lado?{x:FX+F.W*s+(FW-F.W*s)/2+latW+18,y:FY+2,w:0,h:Ht-6}:{x:FX,y:yb,w:op===opA?110:Wt+latW+10,h:166-yb};if(lado)R.w=FX+Wt+latW+12-R.x;
+   const bx=F.mem.map(m=>({...m,cor:PERFIS[m.perfil].cor}));if(R.w>25&&R.h>18&&bx.length){const IR={x:R.x+7,y:R.y+5,w:R.w-14,h:R.h-12};const ISO=isoPrims(P,bx,IR);isoCotas(P,ISO,bbox3(bx));
+     P.push({t:'text',x:R.x+R.w/2,y:R.y+R.h+3,s:'3D · SEM ESCALA',size:3,bold:true,color:'#000000',anchor:'middle'})}}
   const X=x=>ox+x*s,Y=y=>oy+(F.H-y)*s;
   const front=F.mem.filter(m=>m.z0<F.p+1&&m.tipo!=='Ligação de profundidade');
   front.sort((a,b)=>(PERFIS[a.perfil].f===F.a?1:0)-(PERFIS[b.perfil].f===F.a?1:0));
@@ -4120,7 +4125,8 @@ function v3Set(boxes){if(!v3Init())return false;
     const geo=new THREE.BoxGeometry(dx,dy,dz);
     const mk=b.cor+(b.op||'');const m=mats[mk]||(mats[mk]=new THREE.MeshLambertMaterial(b.op?{color:b.cor,transparent:true,opacity:b.op,depthWrite:false}:{color:b.cor}));const mesh=new THREE.Mesh(geo,m);
     mesh.position.set((b.x0+b.x1)/2,(b.y0+b.y1)/2,-(b.z0+b.z1)/2);g.add(mesh);
-    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),lm);ed.position.copy(mesh.position);g.add(ed)});
+    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),lm);ed.position.copy(mesh.position);g.add(ed);
+    if(b._rot){const M=v3RotM(b);[mesh,ed].forEach(x=>{x.matrixAutoUpdate=false;x.matrix.copy(M)})}});
   const bb=bbox3(boxes);const span=Math.max(bb.x1-bb.x0,bb.y1-bb.y0,bb.z1-bb.z0);
   const grid=new THREE.GridHelper(span*1.6,16,0xc9ced6,0xdfe2e8);grid.position.set((bb.x0+bb.x1)/2,bb.y0-2,-(bb.z0+bb.z1)/2);g.add(grid);
   V3.scene.add(V3.grp=g);V3.tg=[(bb.x0+bb.x1)/2,(bb.y0+bb.y1)/2,-(bb.z0+bb.z1)/2];
@@ -4129,8 +4135,15 @@ function v3Set(boxes){if(!v3Init())return false;
 // "Afastar": separa as faces uns 30 cm uma da outra no 3D (só visual)
 let v3Afastar=false,v3AcmM='ver';
 // ACM explodido no 3D: 0 = fechado na estrutura, 1 = aberto (afastado)
-let v3ExpU=0,v3ExpAnim=0;
-function v3Exp(bs){const u=v3ExpU;if(!u)return bs;return bs.map(b=>{const e=b._ex;if(!e)return b;return{...b,x0:b.x0+e[0]*u,x1:b.x1+e[0]*u,y0:b.y0+e[1]*u,y1:b.y1+e[1]*u,z0:b.z0+e[2]*u,z1:b.z1+e[2]*u}})}
+// v3ExpU: 0 = planificada (aberta, longe), 0,5 = dobrada (longe), 1 = montada na estrutura
+let v3ExpU=1,v3ExpAnim=0;
+function v3Exp(bs){const m=v3ExpU;if(m>=1)return bs;const k=Math.min(1,m/0.5),u=1-Math.max(0,(m-0.5)/0.5);
+  return bs.map(b=>{const e=b._ex;if(!e)return b;const o=e.map(v=>v*u);const n={...b,x0:b.x0+o[0],x1:b.x1+o[0],y0:b.y0+o[1],y1:b.y1+o[1],z0:b.z0+o[2],z1:b.z1+o[2]};
+    if(b._rw&&k<1)n._rot=b._rw.map(r=>({p:r.p.map((v,i)=>v+o[i]),a:r.a,F:r.F.map((v,i)=>v+o[i]),T:r.T.map((v,i)=>v+o[i]),ang:(1-k)*Math.PI/2}));return n})}
+// matriz das dobras (em coordenadas do three: z invertido); o sentido de cada giro é o que leva a ponta livre para a posição aberta
+function v3RotM(b){const T3=v=>new THREE.Vector3(v[0],v[1],-v[2]);let M=new THREE.Matrix4().makeTranslation((b.x0+b.x1)/2,(b.y0+b.y1)/2,-(b.z0+b.z1)/2);
+  b._rot.forEach(r=>{const p=T3(r.p),ax=T3(r.a).normalize();const R=a=>new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(new THREE.Matrix4().makeRotationAxis(ax,a)).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));
+    const F=T3(r.F),T=T3(r.T);const s=F.clone().applyMatrix4(R(Math.PI/2)).distanceTo(T)<F.clone().applyMatrix4(R(-Math.PI/2)).distanceTo(T)?1:-1;M=R(s*r.ang).multiply(M)});return M}
 function v3ExpDraw(){if(!V3.last)return;v3Set(v3Afasta(V3.last.est.concat(v3Exp(V3.last.acm))));const r=$('#v3ExpR');if(r&&+r.value!==Math.round(v3ExpU*100))r.value=Math.round(v3ExpU*100)}
 function v3Afasta(bs){if(!v3Afastar)return bs;const G={};bs.forEach(b=>{if(b.fi==null)return;const g=G[b.fi]||(G[b.fi]={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});['x','y','z'].forEach(a=>{g[a+'0']=Math.min(g[a+'0'],b[a+'0']);g[a+'1']=Math.max(g[a+'1'],b[a+'1'])})});
   const ks=Object.keys(G);if(ks.length<2)return bs;const cen=k=>['x','y','z'].map(a=>(G[k][a+'0']+G[k][a+'1'])/2);const C=ks.map(cen);const m=[0,1,2].map(j=>C.reduce((s,c)=>s+c[j],0)/C.length);
@@ -4274,8 +4287,8 @@ document.querySelectorAll('[data-modelo]').forEach(b=>b.onclick=()=>{const a=tFa
 $('#tPgPick').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b)return;tSelPage=b.dataset.pg;tRender()};
 document.querySelectorAll('[data-v3]').forEach(b=>b.onclick=()=>v3View(b.dataset.v3));
 {const r=$('#v3ExpR');if(r)r.oninput=()=>{v3ExpAnim=0;$('#v3ExpPlay').textContent='▶';v3ExpU=+r.value/100;v3ExpDraw()};
- const pb=$('#v3ExpPlay');if(pb)pb.onclick=()=>{if(v3ExpAnim){v3ExpAnim=0;pb.textContent='▶';return}pb.textContent='⏸';const ida=v3ExpU<0.5;const t0=performance.now(),u0=v3ExpU,u1=ida?1:0;const id=v3ExpAnim=t0;
-   const step=t=>{if(v3ExpAnim!==id)return;const k=Math.min(1,(t-t0)/1400),e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;v3ExpU=u0+(u1-u0)*e;v3ExpDraw();if(k<1)requestAnimationFrame(step);else{v3ExpAnim=0;pb.textContent='▶'}};requestAnimationFrame(step)}}
+ const pb=$('#v3ExpPlay');if(pb)pb.onclick=()=>{if(v3ExpAnim){v3ExpAnim=0;pb.textContent='▶';return}pb.textContent='⏸';if(v3ExpU>=0.99)v3ExpU=0;const t0=performance.now(),u0=v3ExpU,u1=1;const id=v3ExpAnim=t0;const dur=3200*(1-u0)+200;
+   const step=t=>{if(v3ExpAnim!==id)return;const k=Math.min(1,(t-t0)/dur),e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;v3ExpU=u0+(u1-u0)*e;v3ExpDraw();if(k<1)requestAnimationFrame(step);else{v3ExpAnim=0;pb.textContent='▶'}};requestAnimationFrame(step)}}
 {const ab=$('#v3Afastar');if(ab)ab.onclick=()=>{v3Afastar=!v3Afastar;ab.classList.toggle('on',v3Afastar);ab.textContent=v3Afastar?'Juntar':'Afastar';tRender()}}{const ac=$('#v3Acm');if(ac)ac.onclick=()=>{v3AcmM={ver:'solido',solido:'oculto',oculto:'ver'}[v3AcmM];tRender()}}
 $('#tFixBox').addEventListener('change',e=>{const id=e.target.dataset.fx;if(!id)return;if(e.target.checked)fixSel.add(id);else fixSel.delete(id);tAtualizar()});
 document.querySelectorAll('#tOpts input,#tOpts select,#tOpts textarea').forEach(i=>i.addEventListener('input',tAtualizar));
@@ -4564,7 +4577,7 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
     const fl=env?F.D+(f._dAdd||0):0,ret=tAcm.inst==='env2'?20:0,e=fl+ret;
     // segmentos: com junta nas travas verticais do meio o ACM é cortado em cada trava
     const vi=F.vcs.slice(1,-1);const cuts=jt?vi:[];juntaM+=cuts.length*H/1000;const xs=[X0,...cuts.flatMap(x=>[x-jm/2,x+jm/2]),X1];const segs=[];for(let k=0;k<xs.length;k+=2)segs.push([xs[k],xs[k+1]]);
-    const loc=[];const B=(x0,x1,y0,y1,z0,z1)=>loc.push({x0,x1,y0,y1,z0,z1});
+    const loc=[];const B=(x0,x1,y0,y1,z0,z1,r)=>loc.push(r?{x0,x1,y0,y1,z0,z1,_r:r}:{x0,x1,y0,y1,z0,z1});
     const recB=F.esp&&F.rB>0&&F.box,recC=F.esp&&F.rC>0&&F.box;
     segs.forEach(([sa,sb],si)=>{const sl={t:lados.t&&!recC,b:lados.b&&!recB,l:si===0&&lados.l,r:si===segs.length-1&&lados.r};
       const trav=jt?[]:vi.map(x=>x-sa).filter(x=>x>0&&x<sb-sa);
@@ -4572,8 +4585,11 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
       if(tAcm.je)juntaM+=(dv.emendas||[]).length*H/1000;
       dv.pecas.forEach((p,k)=>tipos.push({...p,face:i+1,seg:segs.length>1?si+1:0,parte:k+1,nPartes:dv.pecas.length,emenda:k<dv.emendas.length?dv.naTrava[k]:null,x0f:sa+(k?dv.emendas[k-1]:0)+ins.l,y0f:Y0+ins.b}));
       B(sa,sb,Y0,Y1,-t,0);
-      if(env){if(sl.t)B(sa,sb,Y1-t,Y1,-t,fl);if(sl.b)B(sa,sb,Y0,Y0+t,-t,fl);if(sl.l)B(sa,sa+t,Y0,Y1,-t,fl);if(sl.r)B(sb-t,sb,Y0,Y1,-t,fl);
-        if(ret){if(sl.t)B(sa,sb,Y1-ret,Y1,fl,fl+t);if(sl.b)B(sa,sb,Y0,Y0+ret,fl,fl+t);if(sl.l)B(sa,sa+ret,Y0,Y1,fl,fl+t);if(sl.r)B(sb-ret,sb,Y0,Y1,fl,fl+t)}}});
+      if(env){// dobras para a animação (planificada → montada): eixo da dobra, ponta livre e onde ela fica com a peça aberta
+        const L=fl+t,rT={p:[sa,Y1,-t],a:[1,0,0],F:[sa,Y1,fl],T:[sa,Y1+L,-t]},rB={p:[sa,Y0,-t],a:[1,0,0],F:[sa,Y0,fl],T:[sa,Y0-L,-t]},rL={p:[sa,Y0,-t],a:[0,1,0],F:[sa,Y0,fl],T:[sa-L,Y0,-t]},rR={p:[sb,Y0,-t],a:[0,1,0],F:[sb,Y0,fl],T:[sb+L,Y0,-t]};
+        if(sl.t)B(sa,sb,Y1-t,Y1,-t,fl,[rT]);if(sl.b)B(sa,sb,Y0,Y0+t,-t,fl,[rB]);if(sl.l)B(sa,sa+t,Y0,Y1,-t,fl,[rL]);if(sl.r)B(sb-t,sb,Y0,Y1,-t,fl,[rR]);
+        if(ret){if(sl.t)B(sa,sb,Y1-ret,Y1,fl,fl+t,[{p:[sa,Y1,fl],a:[1,0,0],F:[sa,Y1-ret,fl],T:[sa,Y1,fl+ret]},rT]);if(sl.b)B(sa,sb,Y0,Y0+ret,fl,fl+t,[{p:[sa,Y0,fl],a:[1,0,0],F:[sa,Y0+ret,fl],T:[sa,Y0,fl+ret]},rB]);
+          if(sl.l)B(sa,sa+ret,Y0,Y1,fl,fl+t,[{p:[sa,Y0,fl],a:[0,1,0],F:[sa+ret,Y0,fl],T:[sa,Y0,fl+ret]},rL]);if(sl.r)B(sb-ret,sb,Y0,Y1,fl,fl+t,[{p:[sb,Y0,fl],a:[0,1,0],F:[sb-ret,Y0,fl],T:[sb,Y0,fl+ret]},rR])}}});
     // forro recuado (embaixo / em cima): ACM reto ou em envelope, da frente até a parede
     [['b',recB,F.rB,F.yb1-F.rB],['t',recC,F.H-F.rC,F.H-F.rC-F.yt0]].forEach(([qq,on,yy,th])=>{if(!on)return;const env2=f.acmF==='env';const dF=F.D-t;const ex=env2?th:0;
       const pc=acmPeca(X1-X0,dF,ex,ex,{t:env2,b:false,l:env2&&lados.l,r:env2&&lados.r});
@@ -4581,7 +4597,9 @@ function acmCalc(comp,o){if(!tAcm.on)return null;const r=acmRed(),t=+tAcm.esp,n=
       const ya=qq==='b'?yy-t:yy,yb=qq==='b'?yy:yy+t;B(X0,X1,ya,yb,0,F.D);if(env2){B(X0,X1,qq==='b'?yy:yy-th,qq==='b'?yy+th:yy,F.D-t,F.D)}});
     if(isFd&&F.jans&&F.jans.length)tipos.slice(nT0).forEach(t=>{const el=t.lados.l?t.e:0,eb=t.lados.b?t.e:0;t.rasg=F.jans.map(j=>{const cx=(j.x0+j.x1)/2+ins.l-t.x0f+el,[ya,yb]=rasgoY(j).map(y=>y+ins.b-t.y0f+eb);return[[cx-25,ya],[cx+25,ya],[cx+25,yb],[cx-25,yb]]}).filter(q=>q[0][0]>el&&q[1][0]<t.bw&&q[2][1]>q[0][1]+5)});
     const d=Math.max(250,Math.min(900,0.55*Math.max(F.H,F.D)));
-    loc.forEach(b=>{const m=paraMundo(c,{...b,cor:hex,op:0.6,acm:true}),e=paraMundo(c,{...b,z0:b.z0-d,z1:b.z1-d,cor:hex,wire:true});m._ex=acmExV(m,e);boxes.push(m);expl.push(e)});
+    const PW3=q=>{const w=paraMundo(c,{x0:q[0],x1:q[0],y0:q[1],y1:q[1],z0:q[2],z1:q[2]});return[w.x0,w.y0,w.z0]};
+    loc.forEach(b=>{const {_r,...bb}=b;const m=paraMundo(c,{...bb,cor:hex,op:0.6,acm:true}),e=paraMundo(c,{...bb,z0:b.z0-d,z1:b.z1-d,cor:hex,wire:true});m._ex=acmExV(m,e);
+      if(_r)m._rw=_r.map(r=>{const p=PW3(r.p),q=PW3(r.p.map((v,k)=>v+r.a[k]));return{p,a:q.map((v,k)=>v-p[k]),F:PW3(r.F),T:PW3(r.T)}});boxes.push(m);expl.push(e)});
     [[X0,Y0],[X1,Y0],[X0,Y1],[X1,Y1]].forEach(([x,y])=>{const p=paraMundo(c,{x0:x,x1:x,y0:y,y1:y,z0:0,z1:0}),q=paraMundo(c,{x0:x,x1:x,y0:y,y1:y,z0:-d,z1:-d});guias.push([[p.x0,p.y0,p.z0],[q.x0,q.y0,q.z0]])});
     // fita dupla face (15 mm) — rente: toda a frente; 1 dobra: laterais dos tubos + travas verticais; 2 dobras: só travas verticais
     const FT=15,ft=1.2;const T=(x0,x1,y0,y1,z0,z1)=>{fitas.push(paraMundo(c,{x0,x1,y0,y1,z0,z1,cor:'#ff7b00',fita:true}));fita+=Math.max(x1-x0,y1-y0,z1-z0)};
