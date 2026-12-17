@@ -699,6 +699,7 @@ main img:not(.pg img):not(header img){cursor:zoom-in}
       <div class="edBar">
       <div class="edLin"><span class="edLb">Modelos</span><button class="chip" data-modelo="simples">Quadro simples</button><button class="chip" data-modelo="caixa">Caixa (com profundidade)</button><button class="chip" data-modelo="L">Em L</button><button class="chip" data-modelo="U">Em U horizontal</button><button class="chip" data-modelo="Uv">Em U vertical</button></div>
       <div class="edLin"><span class="edLb">Faces</span><button class="btn ghost sm" data-addf="linha">+ Em linha</button><button class="btn ghost sm" data-addf="tras">+ L direita</button><button class="btn ghost sm" data-addf="lesq">+ L esquerda</button><button class="btn ghost sm" data-addf="lcima">+ L cima</button><button class="btn ghost sm" data-addf="lbaixo">+ L baixo</button><button class="btn ghost sm" data-addf="frente">+ L para frente</button><button class="btn ghost sm" data-addf="fundo">+ Fundo (caixa fechada)</button></div>
+      <div class="edLin"><span class="edLb">Colunas</span><button class="btn ghost sm" data-addf="colE">+ Coluna esquerda</button><button class="btn ghost sm" data-addf="colD">+ Coluna direita</button><button class="btn ghost sm" data-addf="col2">+ Colunas dos dois lados</button></div>
       <div class="edLin" id="tEdPickLin"><span class="edLb">Editar</span><div class="row" id="tEdPick" style="gap:6px"></div></div>
       </div>
       <div id="tDivMsg"></div>
@@ -3655,7 +3656,7 @@ const f1=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDig
 const f0=v=>Math.round(v).toLocaleString('pt-BR');
 const fmm=v=>String(Math.round(v))+' mm';
 const ALINHA={centro:'Centralizadas',fundo:'Faceadas pelo fundo',frente:'Faceadas pela frente'};
-const JUNTAS={linha:'Em linha (continua reto)',cima:'Em cima (empilhada)',baixo:'Embaixo (empilhada)',tras:'L para a direita (sai da borda direita, 90° para trás)',lesq:'L para a esquerda (sai da borda esquerda, 90° para trás)',lcima:'L para cima (sai da borda de cima, 90° para trás)',lbaixo:'L para baixo (sai da borda de baixo, 90° para trás)',frente:'Dobra 90° para frente (L)',fundo:'Paralela atrás (caixa fechada)'};
+const JUNTAS={linha:'Em linha (continua reto)',cima:'Em cima (empilhada)',baixo:'Embaixo (empilhada)',tras:'L para a direita (sai da borda direita, 90° para trás)',lesq:'L para a esquerda (sai da borda esquerda, 90° para trás)',lcima:'L para cima (sai da borda de cima, 90° para trás)',lbaixo:'L para baixo (sai da borda de baixo, 90° para trás)',frente:'Dobra 90° para frente (L)',fundo:'Paralela atrás (caixa fechada)',colE:'Coluna esquerda (desce da ponta esquerda)',colD:'Coluna direita (desce da ponta direita)'};
 const JUNTA_HZ=j=>j==='lcima'||j==='lbaixo';
 const tubDesc=(k,parede)=>`Tubo ${k==='20x40'?'Retangular 20 x 40':(PERFIS[k].f===PERFIS[k].p?'Quadrado ':'Retangular ')+k.replace('x',' x ')} - ${parede}mm`;
 
@@ -3684,7 +3685,7 @@ function calcFace(f,o){
   const zf=q=>[(p-q.p)/2,(p-q.p)/2+q.p];
   const zt=q=>{const z0=al==='frente'?0:al==='fundo'?p-q.p:(p-q.p)/2;return[z0,z0+q.p]}; // travas internas
   // tubo de cima / de baixo com perfil próprio e recuo (forro recuado p/ LED)
-  const isFdF=f.junta==='fundo';const gB=isFdF?'':o.perfilB,gC=isFdF?'':o.perfilC,gRB=isFdF?0:+o.recB||0,gRC=isFdF?0:+o.recC||0;const fRB=f.rB!=null&&f.rB!==''&&+f.rB>0?+f.rB:gRB,fRC=f.rC!=null&&f.rC!==''&&+f.rC>0?+f.rC:gRC;
+  const isFdF=f.junta==='fundo',semTB=isFdF||f.junta==='colE'||f.junta==='colD';const gB=semTB?'':o.perfilB,gC=semTB?'':o.perfilC,gRB=semTB?0:+o.recB||0,gRC=semTB?0:+o.recC||0;const fRB=f.rB!=null&&f.rB!==''&&+f.rB>0?+f.rB:gRB,fRC=f.rC!=null&&f.rC!==''&&+f.rC>0?+f.rC:gRC;
   const esp=!!(f.pB||f.pC||gB||gC||fRB>0||fRC>0);const PBk=PERFIS[f.pB]?f.pB:PERFIS[gB]?gB:o.perfil,PCk=PERFIS[f.pC]?f.pC:PERFIS[gC]?gC:o.perfil,PB=PERFIS[PBk],PC=PERFIS[PCk];
   const rB=esp?Math.max(0,fRB):0,rC=esp?Math.max(0,fRC):0,yb1=rB+PB.f,yt0=H-rC-PC.f;
   const yR0=esp?(f.ligB==='apoio'?yb1:rB):0,yR1=esp?(f.ligC==='apoio'?yt0:H-rC):H;
@@ -3755,7 +3756,8 @@ function layoutFaces(faces,o){const p=PERFIS[o.perfil].p;const out=[];
     if(i>0){const rf=out[faceRef(faces,i)];const j=f.junta||'linha';O3=rf.O3.slice();d3=rf.d3.slice();u3=rf.u3.slice();n3=rf.n3.slice();
       if(j==='fundo')O3=ad(O3,rf.n3,rf.D>p+1?rf.D-p:rf.D);
       else if(j==='cima')O3=ad(O3,rf.u3,rf.H);
-      else if(j==='baixo')O3=ad(O3,rf.u3,-H);
+      else if(j==='baixo'||j==='colE')O3=ad(O3,rf.u3,-H);
+      else if(j==='colD')O3=ad(ad(O3,rf.d3,rf.W-W),rf.u3,-H);
       else if(j==='tras'){O3=ad(ad(O3,rf.d3,rf.W),rf.n3,rf.D);d3=rf.n3.slice();n3=ng(rf.d3)}
       else if(j==='lesq'){O3=ad(O3,rf.n3,rf.D);d3=rf.n3.slice();n3=rf.d3.slice()}
       else if(j==='lcima'){O3=ad(ad(O3,rf.u3,rf.H),rf.n3,rf.D-p);u3=rf.n3.slice();n3=ng(rf.u3)}
@@ -4105,7 +4107,7 @@ function paraPers(f){let F;try{F=calcFace({...f,modo:'prop'},lerOpcoes())}catch(
 function ajustaVaos(f,k,n){const L=f[k]=f[k]||[];const tot=k==='vaosV'?f.W:f.H;while(L.length>n)L.pop();while(L.length<n){const rest=tot-L.reduce((s,v)=>s+v,0);L.push(Math.round(rest/2*100)/100)}}
 function renderFaces(){
   if(tEdFace>=tFaces.length)tEdFace=tFaces.length-1;$('#tFaces').innerHTML=tFaces.map((f,i)=>`<div class="fcard${i===tEdFace?' edSel':''}" data-i="${i}">
-    <div class="row" style="justify-content:space-between"><b>FACE ${i+1}${i?(f.junta==='cima'?` <span class="note">(em cima da face ${faceRef(tFaces,i)+1})</span>`:f.junta==='baixo'?` <span class="note">(embaixo da face ${faceRef(tFaces,i)+1})</span>`:(f.ref!=null?` <span class="note">(ao lado da face ${faceRef(tFaces,i)+1})</span>`:'')):' (início)'}</b><span style="display:inline-flex;gap:6px">${f.grp&&tFaces.findIndex(x=>x.grp===f.grp)===i?`<button class="btn ghost sm" data-desdiv="${f.grp}" title="junta as partes e volta a face inteira">↩ Desfazer divisão</button>`:''}${tFaces.length>1?`<button class="btn danger sm" data-del="${i}">Remover</button>`:''}</span></div>
+    <div class="row" style="justify-content:space-between"><b>FACE ${i+1}${i?(f.junta==='cima'?` <span class="note">(em cima da face ${faceRef(tFaces,i)+1})</span>`:f.junta==='baixo'?` <span class="note">(embaixo da face ${faceRef(tFaces,i)+1})</span>`:f.junta==='colE'||f.junta==='colD'?` <span class="note">(coluna ${f.junta==='colE'?'esquerda':'direita'}, embaixo da face ${faceRef(tFaces,i)+1})</span>`:(f.ref!=null?` <span class="note">(ao lado da face ${faceRef(tFaces,i)+1})</span>`:'')):' (início)'}</b><span style="display:inline-flex;gap:6px">${f.grp&&tFaces.findIndex(x=>x.grp===f.grp)===i?`<button class="btn ghost sm" data-desdiv="${f.grp}" title="junta as partes e volta a face inteira">↩ Desfazer divisão</button>`:''}${tFaces.length>1?`<button class="btn danger sm" data-del="${i}">Remover</button>`:''}</span></div>
     <div class="g4">
       <div><label class="f">Largura (mm)</label><input type="number" inputmode="decimal" data-k="W" value="${f.W}"></div>
       <div><label class="f">Altura (mm)</label><input type="number" inputmode="decimal" data-k="H" value="${f.H}"></div>
@@ -4219,6 +4221,8 @@ $('#tFaces').addEventListener('click',e=>{const c=e.target.closest('.fcard');
   const ad=e.target.closest('[data-addt],[data-subt]');if(ad&&c){const fc=tFaces[+c.dataset.i];const k=ad.dataset.addt||ad.dataset.subt;const cur=autoCont(fc)[k];const nn=Math.max(0,cur+(ad.dataset.addt?1:-1));if(fc.modo==='pers')ajustaVaos(fc,k==='nV'?'vaosV':'vaosH',nn);else fc[k]=nn;renderFaces();tAtualizar();return}
   const b=e.target.closest('[data-del]');if(!b)return;removeFace(+b.dataset.del);renderFaces();v3Fit=true;tAtualizar()});
 document.querySelectorAll('[data-addf]').forEach(b=>b.onclick=()=>{const pv=tFaces[tFaces.length-1];const j=b.dataset.addf;
+  if(j==='colE'||j==='colD'||j==='col2'){const isC=f=>f.junta==='colE'||f.junta==='colD';let rD=0;tFaces.forEach((f,i)=>{if(i===0||(f.junta||'linha')==='linha')rD=i});const t0=tFaces[0],cw=Math.max(200,Math.min(400,Math.round(t0.W/5/10)*10)),mk=(jj,r)=>({W:cw,H:2500,prof:Math.max(+t0.prof||0,150),junta:jj,ref:r});
+    if((j==='colE'||j==='col2')&&!tFaces.some(f=>f.junta==='colE'))tFaces.push(mk('colE',0));if((j==='colD'||j==='col2')&&!tFaces.some(f=>f.junta==='colD'))tFaces.push(mk('colD',rD));tEdFace=tFaces.length-1;renderFaces();renderEditor();v3Fit=true;tAtualizar();return}
   tFaces.push({W:(j==='linha'||j==='fundo'||JUNTA_HZ(j))?pv.W:Math.max(300,pv.prof||600),H:JUNTA_HZ(j)?Math.max(300,pv.prof||600):pv.H,prof:j==='fundo'?0:pv.prof||0,junta:j});if(j==='fundo'&&!((+pv.prof||0)>60))pv.prof=300;tEdFace=tFaces.length-1;renderFaces();renderEditor();v3Fit=true;tAtualizar()});
 document.querySelectorAll('[data-modelo]').forEach(b=>b.onclick=()=>{const a=tFaces[0];const W=a.W,H=a.H,P=a.prof||0,S=Math.max(400,P||600);
   tFaces={simples:[{W,H,prof:0,junta:'linha'}],caixa:[{W,H,prof:Math.max(P,300),junta:'linha'},{W,H,prof:0,junta:'fundo'}],L:[{W,H,prof:P,junta:'linha'},{W:S,H,prof:P,junta:'tras'}],
@@ -4418,12 +4422,12 @@ function acmDRed(){if(!tAcm.on||tAcm.inst==='rente')return 0;return +tAcm.esp===
 // lados de cada face: livre (null), emenda (divisão em linha/empilhada) ou canto (L)
 function ladosFaces(faces,o){const Lf=layoutFaces(faces,o);const S=faces.map(()=>({l:null,r:null,t:null,b:null}));
   const dot=(u,v)=>u[0]*v[0]+u[1]*v[1];
-  for(let i=0;i<faces.length;i++)for(let k=0;k<faces.length;k++){if(i===k)continue;const A=Lf[i],B=Lf[k];if(A.hz||B.hz)continue;
+  const isCol=q=>q&&(q.junta==='colE'||q.junta==='colD');for(let i=0;i<faces.length;i++)for(let k=0;k<faces.length;k++){if(i===k)continue;const A=Lf[i],B=Lf[k];if(A.hz||B.hz||isCol(faces[i])||isCol(faces[k]))continue;
     if(Math.abs(A.d[0]-B.d[0])>1e-6||Math.abs(A.d[1]-B.d[1])>1e-6||Math.abs(dot(A.O,A.n)-dot(B.O,B.n))>1)continue;
     const a0=dot(A.O,A.d),a1=a0+A.W,b0=dot(B.O,B.d),b1=b0+B.W;const ov=(p0,p1,q0,q1)=>Math.min(p1,q1)-Math.max(p0,q0)>1;
     if(Math.abs(a1-b0)<1&&ov(A.oy,A.oy+A.H,B.oy,B.oy+B.H))S[i].r='emenda';
     if(Math.abs(A.oy+A.H-B.oy)<1&&ov(a0,a1,b0,b1))S[i].t='emenda'}
-  for(let i=0;i<faces.length;i++)for(let k=0;k<faces.length;k++){if(Lf[i].hz||Lf[k].hz)continue;if(S[k].r==='emenda'){const A=Lf[k],B=Lf[i];const dot2=(u,v)=>u[0]*v[0]+u[1]*v[1];
+  for(let i=0;i<faces.length;i++)for(let k=0;k<faces.length;k++){if(Lf[i].hz||Lf[k].hz||isCol(faces[i])||isCol(faces[k]))continue;if(S[k].r==='emenda'){const A=Lf[k],B=Lf[i];const dot2=(u,v)=>u[0]*v[0]+u[1]*v[1];
       if(i!==k&&Math.abs(dot2(A.O,A.d)+A.W-dot2(B.O,B.d))<1&&Math.abs(A.d[0]-B.d[0])<1e-6&&Math.abs(A.d[1]-B.d[1])<1e-6&&Math.abs(dot2(A.O,A.n)-dot2(B.O,B.n))<1&&Math.min(A.oy+A.H,B.oy+B.H)-Math.max(A.oy,B.oy)>1)S[i].l='emenda'}
     if(S[k].t==='emenda'){const A=Lf[k],B=Lf[i];if(i!==k&&Math.abs(A.oy+A.H-B.oy)<1&&Math.abs(A.d[0]-B.d[0])<1e-6&&Math.abs(A.d[1]-B.d[1])<1e-6&&Math.abs(dot(A.O,A.n)-dot(B.O,B.n))<1&&Math.min(dot(A.O,A.d)+A.W,dot(B.O,B.d)+B.W)-Math.max(dot(A.O,A.d),dot(B.O,B.d))>1)S[i].b='emenda'}}
   faces.forEach((f,i)=>{if(!i)return;const r=faceRef(faces,i);if(f.junta==='tras'||f.junta==='frente'){S[i].l='canto';S[r].r='canto'}else if(f.junta==='lesq'){S[i].l='canto';S[r].l='canto'}else if(f.junta==='lcima'){S[i].b='canto';S[r].t='canto'}else if(f.junta==='lbaixo'){S[i].b='canto';S[r].b='canto'}});
