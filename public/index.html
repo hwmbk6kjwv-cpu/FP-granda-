@@ -4442,7 +4442,7 @@ function acmFaces(faces,o){const on=tAcm.on,env=on&&tAcm.inst!=='rente',r=acmRed
       else if(s==='emenda'){fl[k]=env&&todas;ai[k]=jm/2;ins[k]=(fl[k]?r:0)+ai[k]}
       else{fl[k]=false;ai[k]=0;ins[k]=0}});
     const dR=acmDRed(),pp=(PERFIS[o&&o.perfil]||{}).p||0,bx=(+f.prof||0)>pp+20&&f.junta!=='fundo';const dAdd=bx?dR:(tAcm.inst==='env2'?dR:0);
-    const g={...f,...(bx&&dR?{prof:+f.prof-dR}:{}),_dAdd:dAdd,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&f.junta!=='fundo'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
+    const g={...f,...(bx&&dR?{prof:+f.prof-dR}:{}),_dAdd:dAdd,W:f.W-ins.l-ins.r,H:f.H-ins.t-ins.b,_in:ins,_ai:ai,_fl:fl,_lado:S[i],_fW:f.W,_fH:f.H,_semIni:i>0&&!f.grp&&(f.junta||'linha')!=='cima'&&f.junta!=='fundo'&&f.junta!=='colE'&&f.junta!=='colD'&&!JUNTA_HZ(f.junta),_semBase:i>0&&!f.grp&&JUNTA_HZ(f.junta)};
     if(f.modo==='pers'){if(g.vaosV&&g.vaosV.length)g.vaosV=[g.vaosV[0]-ins.l,...g.vaosV.slice(1)];if(g.vaosH&&g.vaosH.length)g.vaosH=[g.vaosH[0]-ins.b,...g.vaosH.slice(1)]}
     return g})}
 function acmLargs(){const op=ACM_LARG[tAcm.esp]||ACM_LARG[3];return tAcm.chapa!=='auto'&&op.includes(+tAcm.chapa)?[+tAcm.chapa]:op}
