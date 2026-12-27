@@ -6,3 +6,8 @@
   Cache-Control: no-cache, must-revalidate
 /retalhos/index.html
   Cache-Control: no-cache, must-revalidate
+/obras/
+  Cache-Control: no-cache, must-revalidate
+/obras/*
+  Cache-Control: no-cache, must-revalidate
+  X-Robots-Tag: noindex

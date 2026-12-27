@@ -11,3 +11,8 @@ Deploy: conectar este repositório ao projeto `granda-ajustes` na Netlify (build
 - `node build-retalhos.mjs` gera `public/retalhos/`.
 - Acesso separado: senha própria do setor (cookie `granda_ret`). A senha da Granda entra como administrador e é a única que cria/troca a senha do setor.
 - Servidor: `functions/api/ret-login.ts`, `functions/api/ret-db.ts` (só a coleção `retalhos` no D1). Estoque inicial em `functions/_lib/ret-semente.ts`.
+
+## Checklist de obra — `/obras/`
+- `public/obras/` — página, fotos de referência (`img.json`) e `servidor.js` (liga a página ao servidor). Sem link para os outros sistemas.
+- Time BK: só leitura, sem senha. Admin Granda: senha própria (cookie `granda_obra`), criada ou trocada no site com a senha da Granda.
+- Servidor: `functions/api/obra-login.ts`, `obra-db.ts` (coleções `obra_*` no D1) e `obra-foto.ts` (KV, prefixo `obra-`).
