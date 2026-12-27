@@ -5,7 +5,7 @@ const te = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const unhex = (s: string) => new Uint8Array(s.match(/../g)!.map((h) => parseInt(h, 16)));
 const igual = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-// a senha é criada no próprio site com a senha da Granda; este repositório é público, então nenhum hash dela entra aqui
+// a senha é criada no próprio site; este repositório é público, então nenhum hash dela entra aqui
 export async function hashObra(env: Env): Promise<string | null> {
   await prepara(env);
   const r = await env.DB.prepare("SELECT v FROM cfg WHERE k='senha_obra'").first<{ v: string }>();
@@ -23,6 +23,18 @@ export async function senhaObraConfere(env: Env, senha: unknown) {
 export async function trocaSenhaObra(env: Env, nova: string) {
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
   await env.DB.prepare("INSERT INTO cfg (k,v) VALUES ('senha_obra',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(salt + ":" + (await pbkdf2(nova, salt))).run();
+}
+// link de criação da senha: aqui fica só o SHA-256 de um código aleatório de 256 bits (não dá para voltar ao código)
+const CONVITE = "d4e52d70f3dca99316c0537e9c653bc92a1af337545c68db87da8481ad39ae6b", CONVITE_ATE = Date.parse("2027-01-03T03:00:00Z");
+export async function conviteVale(env: Env, c: unknown) {
+  if (typeof c !== "string" || c.length !== 64 || Date.now() > CONVITE_ATE) return false;
+  if (!igual(hex(await crypto.subtle.digest("SHA-256", te.encode(c))), CONVITE)) return false;
+  await prepara(env);
+  return !(await env.DB.prepare("SELECT 1 AS x FROM cfg WHERE k=?").bind("obra_convite:" + CONVITE).first());
+}
+export async function usaConvite(env: Env) { // só o primeiro uso grava a linha
+  const r = await env.DB.prepare("INSERT INTO cfg (k,v) VALUES (?,'1') ON CONFLICT(k) DO NOTHING").bind("obra_convite:" + CONVITE).run();
+  return r.meta.changes === 1;
 }
 // segredo aleatório do site: sem ele, quem adivinhasse o hash poderia forjar o cookie
 async function tokenObra(env: Env) {

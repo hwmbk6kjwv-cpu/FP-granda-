@@ -14,5 +14,5 @@ Deploy: conectar este repositório ao projeto `granda-ajustes` na Netlify (build
 
 ## Checklist de obra — `/obras/`
 - `public/obras/` — página, fotos de referência (`img.json`) e `servidor.js` (liga a página ao servidor). Sem link para os outros sistemas.
-- Time BK: só leitura, sem senha. Admin Granda: senha própria (cookie `granda_obra`), criada ou trocada no site com a senha da Granda.
+- Time BK: só leitura, sem senha. Admin Granda: senha própria (cookie `granda_obra`), independente das Fichas de Produção. Criada por link de uso único (`CONVITE` em `functions/_lib/obra.ts`) e trocada por quem já está logado.
 - Servidor: `functions/api/obra-login.ts`, `obra-db.ts` (coleções `obra_*` no D1) e `obra-foto.ts` (KV, prefixo `obra-`).
