@@ -118,7 +118,7 @@ const barra=o=>{const c=conta(o);return ['ok','and','sem'].map(s=>`<i data-s="${
 const hora=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
 const quando=f=>f.tirada||f.em||'';
 const data=f=>{const d=new Date(quando(f));return isNaN(d)?'Sem data':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+(f.tirada?'':' (envio)')};
-let tAviso;const avisa=(m,fixo)=>{clearTimeout(tAviso);$('#aviso p').textContent=m;$('#aviso').hidden=!m;$('#aviso').style.cssText=atual?'position:fixed;inset:auto 0 0;z-index:9':'';if(m&&!fixo)tAviso=setTimeout(()=>avisa(''),6000)};
+let tAviso;const avisa=(m,fixo)=>{clearTimeout(tAviso);$('#aviso p').textContent=m;$('#aviso').hidden=!m;$('#aviso').style.cssText=atual?'position:fixed;inset:auto 0 0;z-index:9':'';if(m&&fixo!==true)tAviso=setTimeout(()=>avisa(''),fixo||6000)};
 const falha=e=>avisa(e?.code==='sessao'?'Sua sessão terminou. Volte ao início, toque em Sair e entre de novo.':e?.code==='quota_exceeded'?'O espaço de armazenamento acabou.':'Não salvou. Confira a internet e tente de novo.');
 
 function casa(){$('#casa .w').innerHTML=OBRAS.map(o=>{const c=conta(o);return `<button class="obra" data-o="${o.id}"><span class="tit"><h2>${o.nome}</h2><img src="${logo(o)}" alt="${o.marca}" class="${o.id==='starbucks'?'red':''}"></span><span class="pct">${pct(o)}</span>${completa(o)?'<span class="selo">Obra finalizada!</span>':''}<span>${pronto?`${c.ok} de ${o.itens.length} itens finalizados`:'Carregando…'}</span><span class="cel">${o.itens.map(i=>`<i data-s="${sit(chave(o,i))}">${i.n}</i>`).join('')}</span><span>OS ${o.os} · Entrega ${o.entrega}</span><b>Abrir checklist</b></button>`}).join('')}
@@ -179,10 +179,18 @@ async function tirada(f){try{const v=new DataView(await f.slice(0,262144).arrayB
   const g=s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)$/);if(!g)return null;const d=new Date(+g[1],g[2]-1,+g[3],+g[4],+g[5],+g[6]);return +g[1]>2000&&d<=Date.now()+864e5?d.toISOString():null}
   if((m&0xFF00)!==0xFF00)return null;p+=2+n}}catch{}return null}
 async function reduz(f){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const e=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*e);c.height=Math.round(im.naturalHeight*e);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error()),'image/jpeg',.84))}finally{URL.revokeObjectURL(u)}}
-$('#arq').onchange=async e=>{const fs=[...e.target.files],a=alvo;e.target.value='';if(!fs.length||!a||!edita())return;if(!db||!pronto)return avisa('Ainda conectando. Tente de novo em alguns segundos.');
- let n=0;for(const f of fs){avisa(`Enviando foto ${++n} de ${fs.length}…`,true);let b;try{b=await reduz(f)}catch{avisa('Não consegui abrir essa imagem. Envie em JPG ou PNG.');return}
-  try{const r=await assets.upload(b),dt=await tirada(f);await db.collection('fotos').add({item:a.k,tipo:a.tipo,id:r.id,em:new Date().toISOString(),...(dt?{tirada:dt}:{})})}catch(x){if(x?.code==='unsupported_type')avisa(x.message);else falha(x);return}}
- avisa(fs.length>1?'Fotos salvas.':'Foto salva.')};
+const erroEnvio=m=>avisa(m,40000);
+let enviando=0;
+addEventListener('beforeunload',e=>{if(enviando)e.preventDefault()});
+$('#arq').onchange=async e=>{const fs=[...e.target.files],a=alvo;e.target.value='';if(!fs.length)return;
+ if(!a)return erroEnvio('A foto não foi enviada. Toque em Adicionar foto de novo.');
+ if(!edita())return erroEnvio('A foto não foi enviada: entre como Admin Granda e tente de novo.');
+ if(!db||!pronto)return erroEnvio('A foto não foi enviada: a página ainda estava conectando. Tente de novo.');
+ let n=0,ok=0;enviando++;try{for(const f of fs){n++;const qual=fs.length>1?` ${n} de ${fs.length}`:'';avisa(`Enviando foto${qual}… não feche a página`,true);
+  let b;try{b=await reduz(f)}catch{if(f.type==='image/jpeg'&&f.size<9e6)b=f;else{erroEnvio(`Não consegui abrir a foto${qual}. Envie em JPG ou PNG.`);return}}
+  try{const r=await assets.upload(b,()=>avisa(`Internet fraca. Tentando enviar a foto${qual} de novo…`,true)),dt=await tirada(f);await db.collection('fotos').add({item:a.k,tipo:a.tipo,id:r.id,em:new Date().toISOString(),...(dt?{tirada:dt}:{})});ok++}
+  catch(x){erroEnvio(x?.code==='sessao'?'A foto não foi enviada: seu acesso terminou. Volte ao início, toque em Sair e entre de novo.':`A foto${qual} NÃO foi enviada.${ok?` ${ok} já ${ok>1?'foram salvas':'foi salva'}.`:''} Confira a internet e tente de novo.`);return}}
+ avisa(fs.length>1?'Fotos salvas.':'Foto salva.')}finally{enviando--}};
 
 const dlg=$('#foto');
 function ver(src,doc){$('img',dlg).src=src;abertaFoto=doc||null;const f=Object.values(fotos).flat().find(x=>x.doc===doc);$('#quando').textContent=f?data(f):'';$('#apagar').hidden=!doc||!assets||!edita();$('#apagar').textContent='Excluir foto';dlg.showModal()}
@@ -211,7 +219,7 @@ if(convite)entra('admin');else try{const m=localStorage.getItem('modo');if(m==='
  const pega=(col,f)=>db.collection(col).onSnapshot(s=>{f(s.docs);if(!s.metadata.fromCache)ch.add(col);if(ch.size===3&&!pronto){pronto=true;clearTimeout(lento);avisa('')}tudo()},erro);
  const mapa=m=>ds=>{for(const k in m)delete m[k];ds.forEach(d=>m[d.id]=d.data())};
  pega('situacao',mapa(st));pega('obs',mapa(ob));
- pega('fotos',ds=>{for(const m of[fotos,refs])for(const k in m)delete m[k];ds.map(d=>({doc:d.id,...d.data()})).sort((a,b)=>quando(a).localeCompare(quando(b))).forEach(f=>{const m=f.tipo==='ref'?refs:fotos;(m[f.item]??=[]).push(f)})});
+ pega('fotos',ds=>{for(const m of[fotos,refs])for(const k in m)delete m[k];ds.map(d=>({doc:d.id,...d.data()})).sort((a,b)=>String(a.em).localeCompare(String(b.em))).forEach(f=>{const m=f.tipo==='ref'?refs:fotos;(m[f.item]??=[]).push(f)})});
 })();
 }
 </script></body></html>
