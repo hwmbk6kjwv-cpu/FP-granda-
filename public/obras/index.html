@@ -94,12 +94,12 @@ const lembra=m=>{try{m?localStorage.setItem('modo',m):localStorage.removeItem('m
 const acesso=()=>window.obraAcesso().then(j=>{ehAdmin=j.ok;return j}).catch(()=>{ehAdmin=false;return{falhou:true}});
 const nega=x=>{$('#negado').textContent=x;$('#negado').hidden=false};
 let criando=false,convite='';
-if(/^#criar-[0-9a-f]{64}$/.test(location.hash)){convite=location.hash.slice(7);history.replaceState(null,'',location.pathname)}
+const leConvite=()=>{const m=location.hash.match(/^#criar-([0-9a-f]{64})$/);if(m)convite=m[1];return !!m};leConvite();
 function criar(s){criando=s;$('#f-dica').hidden=!s;$('#f-dica').textContent='Digite a senha do Admin Granda, com 8 ou mais caracteres. Ela vale só para este checklist.';$('[for=senha]').textContent=s?'Nova senha':'Senha Admin Granda';$('#senha').autocomplete=s?'new-password':'current-password';$('#e-ok').textContent=s?'Salvar':'Entrar';$('#f-senha').hidden=false}
 function trocar(){modo=null;rota();criar(true);$('#senha').focus()}
 $('#f-senha').onsubmit=async e=>{e.preventDefault();const s=$('#senha');$('#negado').hidden=true;$('#e-ok').disabled=true;let j;
  try{j=await window.obraEntrar(criando?{convite,nova:s.value}:{senha:s.value})}catch{return nega('Não consegui conferir a senha. Verifique a internet e tente de novo.')}finally{$('#e-ok').disabled=false}
- if(!j.ok)return nega(j.erro||'Senha incorreta.');s.value='';convite='';criar(false);ehAdmin=true;entra('admin')};
+ if(!j.ok)return nega(j.erro||'Senha incorreta.');s.value='';convite='';if(leConvite()){convite='';history.replaceState(null,'',location.pathname)}criar(false);ehAdmin=true;entra('admin')};
 let vez=0;
 async function entra(m){const v=++vez;$('#negado').hidden=true;
  if(m==='admin'){const j=await acesso();if(v!==vez)return;ehAdmin=j.ok===true||(ehAdmin&&!!j.falhou);if(!ehAdmin){if(j.falhou)return nega('Sem conexão com o servidor. Recarregue a página.');if(!convite&&j.temSenha===false)return nega('A senha do Admin ainda não foi criada. Abra o link de criação da senha.');criar(!!convite);$('#senha').focus();return}}
@@ -197,7 +197,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(b.dataset.up){alvo={k,tipo:b.dataset.up};$('#arq').multiple=b.dataset.up==='foto';$('#arq').click()}
  else if(b.dataset.ver)ver(b.dataset.ver,b.dataset.doc)});
 document.addEventListener('input',e=>{if(e.target.matches('.item textarea'))salvaObs(e.target.closest('.item').dataset.k,e.target)});
-const rota=()=>abre(location.hash.slice(1));addEventListener('hashchange',rota);rota();
+const rota=()=>abre(location.hash.slice(1));addEventListener('hashchange',()=>{if(leConvite()){modo=null;rota();entra('admin')}else rota()});rota();
 if(convite)entra('admin');else try{const m=localStorage.getItem('modo');if(m==='admin'||m==='ver'){entra(m,true);if(!modo)nega('Entrando como Admin Granda…')}}catch{}
 
 (async()=>{const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
