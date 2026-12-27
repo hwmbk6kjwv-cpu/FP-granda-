@@ -44,7 +44,7 @@ body.ver .sit,body.ver .so{display:none}.leitura{margin:4px 14px 12px;padding:14
 <button id="e-ver"><strong>Time BK</strong><span>Toque para acompanhar as obras</span></button>
 <p id="negado" role="alert" hidden></p>
 <form id="f-senha" hidden><p id="f-dica" hidden>Crie a senha do Admin Granda. Para confirmar que é você, digite também a senha da Granda, a mesma das Fichas de Produção.</p>
-<label for="granda" class="cria" hidden>Senha da Granda</label><input id="granda" class="cria" type="password" autocomplete="off" hidden>
+<label for="granda" class="cria" hidden>Senha das Fichas de Produção</label><input id="granda" class="cria" type="password" autocomplete="off" hidden>
 <label for="senha">Senha Admin Granda</label><div><input id="senha" type="password" autocomplete="current-password" required><button id="e-ok">Entrar</button></div>
 <button type="button" id="e-troca">Criar ou trocar senha</button></form>
 <button id="e-admin"><strong>Admin Granda</strong></button></div></main>
@@ -93,16 +93,16 @@ let IMG={};fetch('img.json').then(r=>r.json()).then(j=>{IMG=j;tudo()}).catch(()=
 let modo=null,ehAdmin=null;
 const edita=()=>modo==='admin'&&ehAdmin===true;
 const lembra=m=>{try{m?localStorage.setItem('modo',m):localStorage.removeItem('modo')}catch{}};
-const permissao=window.obraAcesso().then(j=>{ehAdmin=j.ok;return j}).catch(()=>{ehAdmin=false;return{falhou:true}});
+const acesso=()=>window.obraAcesso().then(j=>{ehAdmin=j.ok;return j}).catch(()=>{ehAdmin=false;return{falhou:true}});
 const nega=x=>{$('#negado').textContent=x;$('#negado').hidden=false};
-let criando=false;
-function criar(s){criando=s;$$('.cria').forEach(e=>e.hidden=!s);$('#f-dica').hidden=!s;$('#granda').required=s;$('[for=senha]').textContent=s?'Nova senha Admin Granda (8 ou mais caracteres)':'Senha Admin Granda';$('#senha').autocomplete=s?'new-password':'current-password';$('#e-ok').textContent=s?'Salvar':'Entrar';$('#e-troca').textContent=s?'Já tenho a senha':'Criar ou trocar senha'}
+let criando=false,naGranda=false;
+function criar(s){criando=s;$$('.cria').forEach(e=>e.hidden=!s||naGranda);$('#f-dica').hidden=!s;$('#f-dica').textContent=naGranda?'Você já está logado nas Fichas de Produção. Basta criar a senha do Admin Granda.':'Crie a senha do Admin Granda. No primeiro campo, digite a senha que abre as Fichas de Produção. Se você já estiver logado nelas neste navegador, ela não é pedida.';$('#granda').required=s&&!naGranda;$('[for=senha]').textContent=s?'Nova senha Admin Granda (8 ou mais caracteres)':'Senha Admin Granda';$('#senha').autocomplete=s?'new-password':'current-password';$('#e-ok').textContent=s?'Salvar':'Entrar';$('#e-troca').textContent=s?'Já tenho a senha':'Criar ou trocar senha'}
 $('#f-senha').onsubmit=async e=>{e.preventDefault();const s=$('#senha'),g=$('#granda');$('#negado').hidden=true;$('#e-ok').disabled=true;let j;
  try{j=await window.obraEntrar(criando?{granda:g.value,nova:s.value}:{senha:s.value})}catch{return nega('Não consegui conferir a senha. Verifique a internet e tente de novo.')}finally{$('#e-ok').disabled=false}
  if(!j.ok)return nega(j.erro||'Senha incorreta.');s.value=g.value='';criar(false);ehAdmin=true;entra('admin')};
 let vez=0;
 async function entra(m){const v=++vez;$('#negado').hidden=true;
- if(m==='admin'){const j=await permissao;if(v!==vez)return;if(!ehAdmin){if(j.falhou)return nega('Sem conexão com o servidor. Recarregue a página.');criar(j.temSenha===false);$('#f-senha').hidden=false;(criando?$('#granda'):$('#senha')).focus();return}}
+ if(m==='admin'){const j=await acesso();if(v!==vez)return;naGranda=!!j.granda;if(!ehAdmin){if(j.falhou)return nega('Sem conexão com o servidor. Recarregue a página.');criar(j.temSenha===false);$('#f-senha').hidden=false;(criando&&!naGranda?$('#granda'):$('#senha')).focus();return}}
  $('#f-senha').hidden=true;
  modo=m;lembra(m);document.body.classList.toggle('ver',!edita());$('#quem span').textContent=edita()?'Admin Granda':'Time BK, só visualização';rota()}
 function sai(){if(ehAdmin)window.obraSair();ehAdmin=false;modo=null;lembra(null);if(location.hash.length>1&&location.hash!=='#inicio')location.hash='inicio';rota()}
