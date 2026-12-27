@@ -64,7 +64,9 @@ body.ver .sit,body.ver .so{display:none}.leitura{margin:4px 14px 12px;padding:14
 .q{width:100%;aspect-ratio:4/5;padding:0;overflow:hidden;background:#fff;display:grid;place-items:center;text-align:center}
 @media(min-width:640px){.q{aspect-ratio:4/3}}
 .q img{width:100%;height:100%;object-fit:contain;display:block}.q.vazio{border-style:dashed;background:var(--f);padding:12px}
-.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mini button{width:68px;padding:0;overflow:hidden;font-size:13px;line-height:1.7}.mini img{width:100%;height:60px;object-fit:cover;display:block}.ant{font-size:13px;font-weight:600;color:var(--mut);margin-top:8px}#quando{flex:none;align-self:center;margin:0}
+.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mini button{width:68px;padding:0;overflow:hidden;font-size:13px;line-height:1.7}.mini img{width:100%;height:60px;object-fit:cover;display:block}.ant{font-size:13px;font-weight:600;color:var(--mut);margin-top:8px}
+.m{position:relative;display:block}.mini .x{position:absolute;top:-6px;right:-6px;width:32px;min-height:32px;height:32px;border-radius:50%;border:2px solid #fff;background:var(--sem);color:#fff;font-size:18px;font-weight:800;line-height:1}.mini:has(.x){gap:12px;padding-top:6px}.par .del{color:var(--sem);border-color:var(--sem)}
+#quando{flex:none;align-self:center;margin:0}
 .par .b{width:100%;margin-top:8px;font-size:14px}.par .add{background:var(--azul);color:#fff;border-color:var(--azul)}
 .sit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 14px 12px}
 .sit button{border:2px solid var(--c);background:var(--f);font-size:clamp(13px,3.4vw,15px);min-height:60px;padding:6px}.sit [aria-pressed=true]{background:var(--c);color:var(--t);font-weight:800}
@@ -76,7 +78,7 @@ dialog div{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-ins
 </style>
 <main id="obra" hidden><div class="topo"><div class="w"><div class="l"><button id="voltar" aria-label="Voltar para as obras">Voltar</button><img class="bk" alt="Burger King"><h2></h2><span class="pct"></span></div><div class="barra"></div></div></div>
 <div class="w"><button id="fim" hidden><strong>Obra finalizada!</strong><span></span></button><p class="info"></p><div class="fil"></div><p id="nenhum" hidden>Nenhum item nesta situação.</p><div id="lista"></div></div></main>
-<dialog id="foto"><img alt=""><div><p id="quando"></p><button id="fechar">Fechar</button><button id="apagar">Excluir foto</button></div></dialog>
+<dialog id="foto"><img alt=""><div><p id="quando"></p><button id="fechar">Voltar</button><button id="apagar">Excluir foto</button></div></dialog>
 <input type="file" id="arq" accept="image/*" multiple hidden aria-label="Escolher foto">
 <script src="servidor.js"></script>
 <script>
@@ -134,7 +136,7 @@ function pinta(k){const a=document.getElementById('i-'+k);if(!a)return;const o=a
  a.dataset.s=sit(k);$$('.sit button',a).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===sit(k)));
  const r=(refs[k]||[]).at(-1),src=r?'/api/obra-foto?id='+r.id:i.i&&(IMG[i.i]||'x'),f=fotos[k]||[];
  const html=(src?src==='x'?'<div class="q vazio">Carregando foto…</div>':`<button class="q" data-ver="${esc(src)}" data-doc="${esc(r?.doc||'')}"><img loading="lazy" src="${esc(src)}" alt="Referência: ${esc(i.t)}"></button>`:'<div class="q vazio">Sem foto no pedido</div>')+(assets&&edita()?`<button class="b" data-up="ref">Trocar referência</button>`:'');
- const u=f.at(-1),h2=(u?`<button class="q" data-ver="/api/obra-foto?id=${esc(u.id)}" data-doc="${esc(u.doc)}"><img loading="lazy" src="/api/obra-foto?id=${esc(u.id)}" alt="Foto da obra: ${esc(i.t)}"></button><p class="quando">${data(u)}</p>${f.length>1?`<p class="ant">Fotos anteriores (${f.length-1})</p><div class="mini">${f.slice(0,-1).reverse().map(x=>`<button data-ver="/api/obra-foto?id=${esc(x.id)}" data-doc="${esc(x.doc)}" aria-label="Foto anterior, ${data(x)}"><img loading="lazy" src="/api/obra-foto?id=${esc(x.id)}" alt="">${data(x).slice(0,5)}</button>`).join('')}</div>`:''}`:`<div class="q vazio">Sem foto da obra ainda</div>`)+(assets&&edita()?`<button class="b add" data-up="foto">Adicionar foto</button>`:'');
+ const apaga=assets&&edita(),u=f.at(-1),h2=(u?`<button class="q" data-ver="/api/obra-foto?id=${esc(u.id)}" data-doc="${esc(u.doc)}"><img loading="lazy" src="/api/obra-foto?id=${esc(u.id)}" alt="Foto da obra: ${esc(i.t)}"></button><p class="quando">${data(u)}</p>${apaga?`<button class="b del" data-del="${esc(u.doc)}" data-src="/api/obra-foto?id=${esc(u.id)}">Excluir esta foto</button>`:''}${f.length>1?`<p class="ant">Fotos anteriores (${f.length-1})</p><div class="mini">${f.slice(0,-1).reverse().map(x=>`<span class="m"><button data-ver="/api/obra-foto?id=${esc(x.id)}" data-doc="${esc(x.doc)}" aria-label="Foto anterior, ${data(x)}"><img loading="lazy" src="/api/obra-foto?id=${esc(x.id)}" alt="">${data(x).slice(0,5)}</button>${apaga?`<button class="x" data-del="${esc(x.doc)}" data-src="/api/obra-foto?id=${esc(x.id)}" aria-label="Excluir foto de ${data(x)}">×</button>`:''}</span>`).join('')}</div>`:''}`:`<div class="q vazio">Sem foto da obra ainda</div>`)+(assets&&edita()?`<button class="b add" data-up="foto">Adicionar foto</button>`:'');
  const R=$('.ref',a),F=$('.fob',a);if(R._h!==html){R.innerHTML=html;R._h=html}if(F._h!==h2){F.innerHTML=h2;F._h=h2}
  $('.leitura',a).textContent=SIT[sit(k)];const t=$('textarea',a);t.readOnly=!edita();$('.obs',a).hidden=!edita()&&!ob[k]?.t;if(document.activeElement!==t&&!espera[k])t.value=ob[k]?.t||'';
  $('.obs .quando',a).textContent=st[k]?.em?'Situação marcada em '+hora(st[k].em):''}
@@ -195,6 +197,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(b.dataset.f){filtro=b.dataset.f;resumo();const y=$('.info').offsetTop-$('.topo').offsetHeight;if(scrollY>y)scrollTo(0,y)}
  else if(b.dataset.v){const v=sit(k)===b.dataset.v?'nada':b.dataset.v;if(await grava('situacao/'+k,{v,em:new Date().toISOString()})&&v!=='nada')avisa('Salvo: '+SIT[v])}
  else if(b.dataset.up){alvo={k,tipo:b.dataset.up};$('#arq').multiple=b.dataset.up==='foto';$('#arq').click()}
+ else if(b.dataset.del){ver(b.dataset.src,b.dataset.del);$('#apagar').textContent='Confirmar exclusão'}
  else if(b.dataset.ver)ver(b.dataset.ver,b.dataset.doc)});
 document.addEventListener('input',e=>{if(e.target.matches('.item textarea'))salvaObs(e.target.closest('.item').dataset.k,e.target)});
 const rota=()=>abre(location.hash.slice(1));addEventListener('hashchange',()=>{if(leConvite()){modo=null;rota();entra('admin')}else rota()});rota();
