@@ -16,3 +16,7 @@ Deploy: conectar este repositório ao projeto `granda-ajustes` na Netlify (build
 - `public/obras/` — página, fotos de referência (`img.json`) e `servidor.js` (liga a página ao servidor). Sem link para os outros sistemas.
 - Time BK: só leitura, sem senha. Admin Granda: senha própria (cookie `granda_obra`), independente das Fichas de Produção. Criada por link de uso único (`CONVITE` em `functions/_lib/obra.ts`) e trocada por quem já está logado.
 - Servidor: `functions/api/obra-login.ts`, `obra-db.ts` (coleções `obra_*` no D1) e `obra-foto.ts` (KV, prefixo `obra-`).
+
+## Rateio de Gastos — `/rateio/`
+- `public/rateio/index.html` — lançamento de gastos entre Guilherme, Alysson, Peterson e Adilson, com rateio e acerto. Sem link para os outros sistemas.
+- Aberto para quem tem o link (sem senha). Servidor: `functions/api/rateio-db.ts` (coleção `rateio_gastos` no D1).

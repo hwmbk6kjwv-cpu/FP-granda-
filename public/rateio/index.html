@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F08A3C"><meta name="robots" content="noindex">
+<title>Rateio de Gastos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: uma coluna estreita tipo app de celular; resumo/rateio no topo, lista abaixo, botão + fixo no rodapé */
+:root{
+  --bg:#EAF2F1; --surface:#FFFFFF; --ink:#12343B; --muted:#5B7479; --line:#D3E2E0;
+  --sun:#F08A3C; --sun-ink:#FFFFFF;
+  --p-adilson:#1F8A87; --p-guilherme:#E0762B; --p-alysson:#6C5BC7; --p-peterson:#B83C72;
+  --good:#1E8A4C; --bad:#C2413A;
+  --display:"Bricolage Grotesque",ui-rounded,"Segoe UI",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1F23; --surface:#162C31; --ink:#E4F0EE; --muted:#93AEB1; --line:#24434A;
+  --sun:#F59A52; --sun-ink:#1A1206;
+  --p-adilson:#4FC3BF; --p-guilherme:#F59A52; --p-alysson:#A497F0; --p-peterson:#F07FAE;
+  --good:#5BC98A; --bad:#F07F77; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0E1F23; --surface:#162C31; --ink:#E4F0EE; --muted:#93AEB1; --line:#24434A;
+  --sun:#F59A52; --sun-ink:#1A1206;
+  --p-adilson:#4FC3BF; --p-guilherme:#F59A52; --p-alysson:#A497F0; --p-peterson:#F07FAE;
+  --good:#5BC98A; --bad:#F07F77; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding-inline:16px;padding-block:20px 140px;display:flex;flex-direction:column;gap:22px}
+h1{font-family:var(--display);font-weight:800;font-size:2rem;line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:1.15rem;margin:0}
+.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;flex-direction:column;gap:4px}
+.total{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.total b{font-family:var(--display);font-size:2.6rem;font-weight:800;line-height:1}
+.total span{color:var(--muted)}
+
+/* rateio */
+.rateio{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.rateio-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rateio-head small{color:var(--muted)}
+.pessoa{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}
+.pessoa .nome{display:flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.pessoa .gasto{font-weight:700}
+.bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.pessoa .saldo{grid-column:1/-1;font-size:.88rem}
+.pos{color:var(--good)} .neg{color:var(--bad)} .zero{color:var(--muted)}
+.acertos{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.acertos p{margin:0;font-size:.95rem}
+.acertos p b{font-weight:700}
+
+/* lista */
+.lista{display:flex;flex-direction:column;gap:10px}
+.filtros{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 12px;font:600 .85rem var(--body);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.item{display:grid;grid-template-columns:4px 1fr auto;gap:0 12px;background:var(--surface);border-radius:14px;padding:12px 12px 12px 0;overflow:hidden;border:1px solid var(--line)}
+.item .stripe{border-radius:0 4px 4px 0}
+.item .info{min-width:0;display:flex;flex-direction:column;gap:2px}
+.item .desc{font-weight:700;overflow-wrap:anywhere}
+.item .meta{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.item .meta .quem{font-weight:700}
+.item .dir{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.item .valor{font-weight:700;white-space:nowrap}
+.del{border:0;background:transparent;color:var(--muted);font:500 .8rem var(--body);cursor:pointer;padding:2px 4px;border-radius:6px}
+.del:hover{color:var(--bad)}
+.del.confirm{color:var(--bad);font-weight:700}
+.vazio{text-align:center;color:var(--muted);padding:28px 12px;border:2px dashed var(--line);border-radius:16px}
+.status{font-size:.85rem;color:var(--muted)}
+
+/* botão + */
+.fab-bar{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;background:linear-gradient(to top,var(--bg) 60%,transparent);pointer-events:none}
+.fab{pointer-events:auto;display:flex;align-items:center;gap:12px;border:0;background:var(--sun);color:var(--sun-ink);border-radius:99px;padding:10px 26px 10px 10px;font:800 1.15rem var(--display);cursor:pointer;box-shadow:0 8px 24px rgba(240,138,60,.35)}
+.fab .plus{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:2.4rem;line-height:1;font-weight:500}
+.fab:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* folha de adicionar */
+.sheet-bg{position:fixed;inset:0;background:rgba(10,25,28,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;max-height:92vh;overflow:auto}
+.sheet-top{display:flex;justify-content:space-between;align-items:center}
+.x{border:0;background:transparent;color:var(--muted);font-size:1.6rem;cursor:pointer;line-height:1;padding:4px 8px}
+.campo{display:flex;flex-direction:column;gap:6px}
+.campo label,.campo legend{font-weight:700;font-size:.9rem;padding:0}
+fieldset{border:0;margin:0;padding:0}
+.quem-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.quem-opts input{position:absolute;opacity:0;pointer-events:none}
+.quem-opts label{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px solid var(--line);border-radius:14px;padding:12px 4px;cursor:pointer;font-weight:700;font-size:.95rem}
+.quem-opts label .dot{width:22px;height:22px}
+.quem-opts input:checked + label{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.quem-opts input:focus-visible + label{outline:3px solid var(--sun);outline-offset:2px}
+input[type=text],input[type=number],input[inputmode]{width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;font:500 1rem var(--body)}
+.valor-in{position:relative}
+.valor-in span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:700}
+.valor-in input{padding-left:44px;font-size:1.3rem;font-weight:700}
+.para-opts{display:flex;flex-wrap:wrap;gap:8px}
+.para-opts input{position:absolute;opacity:0;pointer-events:none}
+.para-opts label{border:2px solid var(--line);border-radius:99px;padding:8px 14px;font-weight:700;font-size:.92rem;cursor:pointer;display:flex;align-items:center;gap:6px}
+.para-opts input:checked + label{border-color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 14%,transparent)}
+.para-opts input:focus-visible + label{outline:3px solid var(--sun);outline-offset:2px}
+.dica{font-size:.82rem;color:var(--muted);margin:0}
+.erro{color:var(--bad);font-size:.88rem;margin:0}
+.salvar{border:0;background:var(--ink);color:var(--bg);border-radius:14px;padding:15px;font:800 1.05rem var(--display);cursor:pointer}
+.salvar:disabled{opacity:.6}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px)}</style>
+</head><body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Guilherme · Alysson · Peterson · Adilson</span>
+    <h1>Rateio de Gastos</h1>
+    <div class="total num"><b id="total">R$ 0,00</b><span id="total-sub">nenhum gasto ainda</span></div>
+  </header>
+
+  <section class="rateio" aria-labelledby="rt">
+    <div class="rateio-head"><h2 id="rt">Rateio</h2><small class="num" id="cota">Cada um: R$ 0,00</small></div>
+    <div id="pessoas" style="display:flex;flex-direction:column;gap:14px"></div>
+    <div class="acertos" id="acertos"></div>
+  </section>
+
+  <section class="lista" aria-labelledby="lt">
+    <div class="rateio-head"><h2 id="lt">Gastos</h2><span class="status" id="status">Conectando…</span></div>
+    <div class="filtros" id="filtros"></div>
+    <div id="itens" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+</div>
+
+<div class="fab-bar"><button class="fab" id="abrir" type="button"><span class="plus" aria-hidden="true">+</span>Adicionar gasto</button></div>
+
+<div class="sheet-bg" id="sheet" hidden>
+  <form class="sheet" id="form" novalidate>
+    <div class="sheet-top"><h2>Novo gasto</h2><button type="button" class="x" id="fechar" aria-label="Fechar">×</button></div>
+    <fieldset class="campo">
+      <legend>Quem pagou?</legend>
+      <div class="quem-opts" id="quem-opts"></div>
+    </fieldset>
+    <fieldset class="campo">
+      <legend>Dividir entre</legend>
+      <div class="para-opts" id="para-opts"></div>
+      <p class="dica" id="para-dica">Dividido entre todos.</p>
+    </fieldset>
+    <div class="campo">
+      <label for="f-valor">Valor</label>
+      <div class="valor-in"><span>R$</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+    </div>
+    <div class="campo">
+      <label for="f-desc">O que foi o gasto?</label>
+      <input type="text" id="f-desc" placeholder="Ex.: carne do churrasco" maxlength="80" autocomplete="off">
+    </div>
+    <p class="erro" id="erro" hidden></p>
+    <button class="salvar" id="salvar" type="submit">Salvar gasto</button>
+  </form>
+</div>
+
+<script>
+const PESSOAS=[
+  {id:"guilherme",nome:"Guilherme",cor:"var(--p-guilherme)"},
+  {id:"alysson",nome:"Alysson",cor:"var(--p-alysson)"},
+  {id:"peterson",nome:"Peterson",cor:"var(--p-peterson)"},
+  {id:"adilson",nome:"Adilson",cor:"var(--p-adilson)"}
+];
+const P=Object.fromEntries(PESSOAS.map(p=>[p.id,p]));
+const brl=c=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const $=id=>document.getElementById(id);
+let gastos=[], filtro="todos";
+
+function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k==="style")e.setAttribute("style",v);else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids)if(k!=null)e.append(k);return e}
+
+function calcular(){
+  const pago=Object.fromEntries(PESSOAS.map(p=>[p.id,0]));
+  const parte=Object.fromEntries(PESSOAS.map(p=>[p.id,0]));
+  for(const g of gastos){
+    if(pago[g.quem]!=null) pago[g.quem]+=g.valor;
+    const para=paraDe(g);
+    for(const id of para) parte[id]+=g.valor/para.length;
+  }
+  const total=Object.values(pago).reduce((a,b)=>a+b,0);
+  const cota=total/PESSOAS.length;
+  const saldo=Object.fromEntries(PESSOAS.map(p=>[p.id,pago[p.id]-parte[p.id]]));
+  // acertos: quem deve paga para quem tem a receber
+  const dev=PESSOAS.filter(p=>saldo[p.id]<-0.5).map(p=>({id:p.id,v:-saldo[p.id]}));
+  const rec=PESSOAS.filter(p=>saldo[p.id]>0.5).map(p=>({id:p.id,v:saldo[p.id]}));
+  const acertos=[];
+  let i=0,j=0;
+  while(i<dev.length&&j<rec.length){
+    const v=Math.min(dev[i].v,rec[j].v);
+    acertos.push({de:dev[i].id,para:rec[j].id,v:Math.round(v)});
+    dev[i].v-=v;rec[j].v-=v;
+    if(dev[i].v<0.5)i++; if(rec[j].v<0.5)j++;
+  }
+  return {pago,parte,total,cota,saldo,acertos};
+}
+function paraDe(g){const v=Array.isArray(g.para)?g.para.filter(id=>P[id]):[];return v.length?v:PESSOAS.map(p=>p.id)}
+function nomesJuntos(ids){const n=ids.map(id=>P[id].nome);return n.length<2?n.join(""):n.slice(0,-1).join(", ")+" e "+n[n.length-1]}
+
+function render(){
+  const r=calcular();
+  $("total").textContent=brl(r.total);
+  $("total-sub").textContent=gastos.length?`${gastos.length} gasto${gastos.length>1?"s":""} lançado${gastos.length>1?"s":""}`:"nenhum gasto ainda";
+  $("cota").textContent="Pagou · parte de cada um";
+  const max=Math.max(1,...Object.values(r.pago));
+  const pc=$("pessoas");pc.replaceChildren();
+  for(const p of PESSOAS){
+    const s=Math.round(r.saldo[p.id]);
+    const txt=r.total===0?"—":Math.abs(s)<1?"Está quite":s>0?`Tem a receber ${brl(s)}`:`Deve ${brl(-s)}`;
+    const cls=r.total===0||Math.abs(s)<1?"zero":s>0?"pos":"neg";
+    pc.append(el("div",{class:"pessoa"},
+      el("span",{class:"nome"},el("span",{class:"dot",style:`background:${p.cor}`}),p.nome),
+      el("span",{class:"gasto num"},brl(r.pago[p.id])),
+      el("div",{class:"bar"},el("i",{style:`width:${(r.pago[p.id]/max*100).toFixed(1)}%;background:${p.cor}`})),
+      el("span",{class:"saldo num "+cls},r.total===0?txt:`Parte dele ${brl(Math.round(r.parte[p.id]))} · ${txt}`)));
+  }
+  const ac=$("acertos");ac.replaceChildren();
+  if(r.total===0){ac.append(el("p",{class:"zero"},"Lance os gastos e o acerto aparece aqui."))}
+  else if(!r.acertos.length){ac.append(el("p",{class:"pos"},"Tudo certo, ninguém deve nada."))}
+  else{ac.append(el("span",{class:"eyebrow"},"Para acertar"));for(const a of r.acertos)ac.append(el("p",{class:"num"},el("b",{},P[a.de].nome)," paga ",el("b",{},brl(a.v))," para ",el("b",{},P[a.para].nome)))}
+
+  const fc=$("filtros");fc.replaceChildren();
+  for(const f of [{id:"todos",nome:"Todos"},...PESSOAS]){
+    fc.append(el("button",{type:"button",class:"chip","aria-pressed":String(filtro===f.id),onclick:()=>{filtro=f.id;render()}},f.nome));
+  }
+  const lista=gastos.filter(g=>filtro==="todos"||g.quem===filtro);
+  const ic=$("itens");ic.replaceChildren();
+  if(!lista.length){ic.append(el("div",{class:"vazio"},filtro==="todos"?"Nenhum gasto ainda. Toque em + Adicionar gasto para lançar o primeiro.":"Nenhum gasto dessa pessoa."));return}
+  for(const g of lista){
+    const p=P[g.quem]||{nome:g.quem,cor:"var(--muted)"};
+    const data=g.criadoEm?new Date(g.criadoEm).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"";
+    const del=el("button",{type:"button",class:"del"},"Excluir");
+    let armado=false,t;
+    del.addEventListener("click",async()=>{
+      if(!armado){armado=true;del.textContent="Confirmar?";del.classList.add("confirm");t=setTimeout(()=>{armado=false;del.textContent="Excluir";del.classList.remove("confirm")},3000);return}
+      clearTimeout(t);del.disabled=true;
+      try{await api("DELETE",null,g.id);await carregar()}catch(e){del.disabled=false;del.textContent="Erro";setStatus("Não foi possível excluir: "+e.message)}
+    });
+    ic.append(el("div",{class:"item"},
+      el("span",{class:"stripe",style:`background:${p.cor}`}),
+      el("div",{class:"info"},el("span",{class:"desc"},g.descricao||"(sem descrição)"),
+        el("span",{class:"meta"},el("span",{class:"quem",style:`color:${p.cor}`},p.nome),paraDe(g).length<PESSOAS.length?" · só "+nomesJuntos(paraDe(g)):" · todos",data?" · "+data:"")),
+      el("div",{class:"dir"},el("span",{class:"valor num"},brl(g.valor)),del)));
+  }
+}
+function setStatus(t){$("status").textContent=t}
+
+// formulário
+const qo=$("quem-opts");
+for(const p of PESSOAS){
+  qo.append(el("input",{type:"radio",name:"quem",id:"q-"+p.id,value:p.id}),
+    el("label",{for:"q-"+p.id,style:`--c:${p.cor}`},el("span",{class:"dot",style:`background:${p.cor}`}),p.nome));
+}
+const po=$("para-opts");
+po.append(el("input",{type:"checkbox",id:"pa-todos"}),el("label",{for:"pa-todos"},"Todos"));
+for(const p of PESSOAS){
+  po.append(el("input",{type:"checkbox",name:"para",id:"pa-"+p.id,value:p.id}),
+    el("label",{for:"pa-"+p.id,style:`--c:${p.cor}`},el("span",{class:"dot",style:`background:${p.cor}`}),p.nome));
+}
+const paraBoxes=()=>[...document.querySelectorAll('input[name=para]')];
+function syncPara(){
+  const sel=paraBoxes().filter(b=>b.checked).map(b=>b.value);
+  $("pa-todos").checked=sel.length===PESSOAS.length;
+  $("para-dica").textContent=!sel.length?"Escolha pelo menos uma pessoa.":sel.length===PESSOAS.length?"Dividido entre todos.":sel.length===1?`Só ${P[sel[0]].nome} paga esse gasto.`:`Dividido só entre ${nomesJuntos(sel)}.`;
+}
+$("pa-todos").addEventListener("change",e=>{paraBoxes().forEach(b=>b.checked=e.target.checked);syncPara()});
+paraBoxes().forEach(b=>b.addEventListener("change",syncPara));
+function abrir(){$("form").reset();paraBoxes().forEach(b=>b.checked=true);syncPara();$("erro").hidden=true;$("sheet").hidden=false;setTimeout(()=>$("f-valor").focus(),50)}
+function fechar(){$("sheet").hidden=true}
+$("abrir").onclick=abrir;$("fechar").onclick=fechar;
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")fechar()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden)fechar()});
+function lerValor(s){s=(s||"").trim().replace(/\s|R\$/g,"");if(!s)return NaN;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return Math.round(n*100)}
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const quem=(document.querySelector('input[name=quem]:checked')||{}).value;
+  const valor=lerValor($("f-valor").value);
+  const descricao=$("f-desc").value.trim();
+  const err=m=>{$("erro").textContent=m;$("erro").hidden=false};
+  if(!quem)return err("Escolha quem pagou.");
+  if(!(valor>0))return err("Digite um valor válido, ex.: 45,90.");
+  if(!descricao)return err("Diga qual foi o gasto.");
+  const para=paraBoxes().filter(b=>b.checked).map(b=>b.value);
+  if(!para.length)return err("Escolha entre quem dividir.");
+  $("salvar").disabled=true;
+  try{await api("POST",{quem,valor,descricao,para});fechar();await carregar()}
+  catch(e2){err("Não foi possível salvar: "+e2.message+". Confira a internet e tente de novo.")}
+  finally{$("salvar").disabled=false}
+});
+
+async function api(metodo,corpo,id){
+  const r=await fetch("/api/rateio-db"+(id?"?id="+encodeURIComponent(id):""),{method:metodo,headers:corpo?{"content-type":"application/json"}:{},body:corpo?JSON.stringify(corpo):undefined,cache:"no-store"});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.erro||("erro "+r.status));
+  return j;
+}
+let carregando=false;
+async function carregar(){
+  if(carregando)return;carregando=true;
+  try{const j=await api("GET");gastos=j.gastos;setStatus("Atualizado às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}));render()}
+  catch(e){setStatus("Sem conexão: "+e.message)}
+  finally{carregando=false}
+}
+render();carregar();
+setInterval(()=>{if(!document.hidden&&$("sheet").hidden)carregar()},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)carregar()});
+</script>
+</body></html>

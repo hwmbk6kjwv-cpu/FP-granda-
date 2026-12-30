@@ -11,3 +11,8 @@
 /obras/*
   Cache-Control: no-cache, must-revalidate
   X-Robots-Tag: noindex
+/rateio/
+  Cache-Control: no-cache, must-revalidate
+/rateio/*
+  Cache-Control: no-cache, must-revalidate
+  X-Robots-Tag: noindex
