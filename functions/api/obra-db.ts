@@ -21,7 +21,7 @@ export const onRequest: PagesFunction<Env> = async ({ request: req, env }) => {
   if (req.method !== "PUT") return new Response(null, { status: 405 });
   const j: any = await req.json().catch(() => null); if (!j || typeof j !== "object") return ruim();
   let v: unknown;
-  if (col === "situacao") { if (!["ok", "and", "sem", "nada"].includes(j.v)) return ruim(); v = { v: j.v, em: data(j.em) }; }
+  if (col === "situacao") { if (!["ok", "pend", "and", "sem", "canc", "nada"].includes(j.v)) return ruim(); v = { v: j.v, em: data(j.em) }; }
   else if (col === "obs") { if (typeof j.t !== "string" || j.t.length > 4000) return ruim(); v = { t: j.t, em: data(j.em) }; }
   else { if (!ITEM.test(j.item) || !["foto", "ref"].includes(j.tipo) || !ARQ.test(j.id)) return ruim(); v = { item: j.item, tipo: j.tipo, id: j.id, em: data(j.em), ...(j.tirada ? { tirada: data(j.tirada) } : {}) }; }
   await env.DB.prepare("INSERT INTO docs (k,col,v) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, "obra_" + col, JSON.stringify(v)).run();

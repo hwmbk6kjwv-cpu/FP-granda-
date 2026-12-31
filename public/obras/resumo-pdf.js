@@ -10,7 +10,7 @@
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
     return { d: c.toDataURL('image/jpeg', 0.82), l: c.width, a: c.height };
   }
-  const COR = { ok: [25, 135, 55], and: [255, 184, 28], sem: [214, 35, 0], nada: [217, 202, 181] }, TINTA = [80, 35, 20], SUAVE = [122, 85, 69];
+  const COR = { ok: [25, 135, 55], pend: [31, 99, 196], canc: [93, 100, 112], and: [255, 184, 28], sem: [214, 35, 0], nada: [217, 202, 181] }, TINTA = [80, 35, 20], SUAVE = [122, 85, 69];
   // o = { nome, os, end, logos: [src], total, prontos, itens: [{ n, titulo, medida, s, situacao, obs, obsEm, foto, legenda }] }
   window.resumoPdf = async (o, passo) => {
     await carrega();
@@ -25,7 +25,7 @@
     letra(10, false, SUAVE);
     const sub = pdf.splitTextToSize(limpa(`OS ${o.os} · ${o.end}`), L); pdf.text(sub, M, 58);
     let y = 58 + sub.length * 4.6;
-    pdf.text(limpa(`${o.itens.length} ${o.itens.length > 1 ? 'itens com observação' : 'item com observação'} · ${o.prontos} de ${o.total} itens finalizados · Gerado em ${o.gerado}`), M, y);
+    const cont = pdf.splitTextToSize(limpa(`${o.itens.length} ${o.itens.length > 1 ? 'itens com observação' : 'item com observação'} · ${o.prontos} de ${o.total} itens finalizados${o.extras || ''} · Gerado em ${o.gerado}`), L); pdf.text(cont, M, y); y += (cont.length - 1) * 4.6;
     y += 7;
     const FL = 78, FA = 62, TX = M + FL + 10, TL = 210 - M - TX - 4;
     let i = 0;
