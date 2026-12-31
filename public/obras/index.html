@@ -116,7 +116,9 @@ const sit=k=>SIT[st[k]?.v]?st[k].v:'nada';
 const conta=o=>{const c={ok:0,pend:0,and:0,sem:0,canc:0,nada:0};o.itens.forEach(i=>c[sit(chave(o,i))]++);return c};
 // item cancelado não entra na conta da obra
 const base=o=>o.itens.length-conta(o).canc;
-const pct=o=>pronto?Math.round(conta(o).ok/(base(o)||1)*100)+'%':'–';
+// 'finalizado com pendência' vale 85% do item; 100% só aparece com tudo finalizado
+const PEND=.85;
+const pct=o=>{if(!pronto)return '–';const c=conta(o),v=Math.round((c.ok+c.pend*PEND)/(base(o)||1)*100);return (completa(o)?100:Math.min(v,99))+'%'};
 const completa=o=>pronto&&base(o)>0&&conta(o).ok===base(o);
 const extras=c=>(c.pend?` · ${c.pend} com pendência`:'')+(c.canc?` · ${c.canc} cancelado${c.canc>1?'s':''}`:'');
 const barra=o=>{const c=conta(o);return ['ok','pend','and','sem'].map(s=>`<i data-s="${s}" style="background:var(--c);width:${c[s]/(base(o)||1)*100}%"></i>`).join('')};
